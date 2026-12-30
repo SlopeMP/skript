@@ -1,3 +1,21 @@
+/**
+ *   This file is part of Skript.
+ *
+ *  Skript is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 3 of the License, or
+ *  (at your option) any later version.
+ *
+ *  Skript is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *  GNU General Public License for more details.
+ *
+ *  You should have received a copy of the GNU General Public License
+ *  along with Skript.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ * Copyright Peter Güttinger, SkriptLang team and contributors
+ */
 package ch.njol.skript.structures;
 
 import ch.njol.skript.Skript;
@@ -6,7 +24,7 @@ import ch.njol.skript.config.EntryNode;
 import ch.njol.skript.config.Node;
 import ch.njol.skript.config.SectionNode;
 import ch.njol.skript.doc.Description;
-import ch.njol.skript.doc.Example;
+import ch.njol.skript.doc.Examples;
 import ch.njol.skript.doc.Name;
 import ch.njol.skript.doc.Since;
 import ch.njol.skript.lang.Literal;
@@ -16,7 +34,6 @@ import ch.njol.skript.lang.Variable;
 import ch.njol.skript.log.ParseLogHandler;
 import ch.njol.skript.log.SkriptLogger;
 import ch.njol.skript.registrations.Classes;
-import ch.njol.skript.util.Task;
 import ch.njol.skript.variables.Variables;
 import ch.njol.util.NonNullPair;
 import ch.njol.util.StringUtils;
@@ -39,16 +56,16 @@ import java.util.*;
 	"Used for defining variables present within a script.",
 	"This section is not required, but it ensures that a variable has a value if it doesn't exist when the script is loaded."
 })
-@Example("""
-	variables:
-		{joins} = 0
-		{balance::%player%} = 0
-	""")
-@Example("""
-	on join:
-		add 1 to {joins}
-		message "Your balance is %{balance::%player%}%"
-	""")
+@Examples({
+	"variables:",
+	"\t{joins} = 0",
+	"\t{balance::%player%} = 0",
+	"",
+	"on join:",
+	"\tadd 1 to {joins}",
+	"\tmessage \"Your balance is %{balance::%player%}%\"",
+	""
+})
 @Since("1.0")
 public class StructVariables extends Structure {
 
@@ -126,7 +143,7 @@ public class StructVariables extends Structure {
 		public List<NonNullPair<String, Object>> getVariables() {
 			return variables;
 		}
-		
+
 		private boolean isLoaded() {
 			return loaded;
 		}
@@ -157,7 +174,7 @@ public class StructVariables extends Structure {
 			} else {
 				// TODO deprecated, remove this ability soon.
 				Skript.warning(
-						"It is suggested to use brackets around the name of a variable. Example: {example::%player%} = 5\n" +
+					"It is suggested to use brackets around the name of a variable. Example: {example::%player%} = 5\n" +
 						"Excluding brackets is deprecated, meaning this warning will become an error in the future."
 				);
 			}
@@ -237,15 +254,12 @@ public class StructVariables extends Structure {
 		} else if (data.isLoaded()) {
 			return true;
 		}
-		Task.callSync(() -> {
-			for (NonNullPair<String, Object> pair : data.getVariables()) {
-				String name = pair.getKey();
-				if (Variables.getVariable(name, null, false) != null)
-					continue;
-				Variables.setVariable(name, pair.getValue(), null, false);
-			}
-			return null;
-		});
+		for (NonNullPair<String, Object> pair : data.getVariables()) {
+			String name = pair.getKey();
+			if (Variables.getVariable(name, null, false) != null)
+				continue;
+			Variables.setVariable(name, pair.getValue(), null, false);
+		}
 		data.loaded = true;
 		return true;
 	}

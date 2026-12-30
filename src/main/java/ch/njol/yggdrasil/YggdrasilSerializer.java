@@ -1,6 +1,24 @@
+/**
+ *   This file is part of Skript.
+ *
+ *  Skript is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 3 of the License, or
+ *  (at your option) any later version.
+ *
+ *  Skript is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *  GNU General Public License for more details.
+ *
+ *  You should have received a copy of the GNU General Public License
+ *  along with Skript.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ * Copyright Peter Güttinger, SkriptLang team and contributors
+ */
 package ch.njol.yggdrasil;
 
-import org.jetbrains.annotations.Nullable;
+import org.eclipse.jdt.annotation.Nullable;
 
 import java.io.NotSerializableException;
 import java.io.StreamCorruptedException;
@@ -16,12 +34,12 @@ public abstract class YggdrasilSerializer<T> implements ClassResolver {
 	public abstract Class<? extends T> getClass(String id);
 	
 	/**
-	 * Serializes the given object.
+	 * Serialises the given object.
 	 * <p>
-	 * Use <tt>return new {@link Fields#Fields(Object) Fields}(this);</tt> to emulate the default behavior.
+	 * Use <tt>return new {@link Fields#Fields(Object) Fields}(this);</tt> to emulate the default behaviour.
 	 * 
-	 * @param object The object to serialize
-	 * @return A Fields object representing the object's fields to serialize. Must not be null.
+	 * @param object The object to serialise
+	 * @return A Fields object representing the object's fields to serialise. Must not be null.
 	 * @throws NotSerializableException If this object could not be serialized
 	 */
 	public abstract Fields serialize(T object) throws NotSerializableException;
@@ -54,7 +72,7 @@ public abstract class YggdrasilSerializer<T> implements ClassResolver {
 	/**
 	 * Deserializes an object.
 	 * <p>
-	 * Use <tt>fields.{@link Fields#setFields(Object) setFields}(o);</tt> to emulate the default behavior.
+	 * Use <tt>fields.{@link Fields#setFields(Object) setFields}(o);</tt> to emulate the default behaviour.
 	 * 
 	 * @param object The object to deserialize as returned by {@link #newInstance(Class)}.
 	 * @param fields The fields read from stream

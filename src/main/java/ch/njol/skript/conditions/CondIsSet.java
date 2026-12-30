@@ -1,43 +1,37 @@
 package ch.njol.skript.conditions;
 
-import ch.njol.skript.lang.VerboseAssert;
-import ch.njol.skript.localization.Language;
-import org.bukkit.event.Event;
-import org.jetbrains.annotations.Nullable;
-
 import ch.njol.skript.Skript;
 import ch.njol.skript.doc.Description;
-import ch.njol.skript.doc.Example;
+import ch.njol.skript.doc.Examples;
 import ch.njol.skript.doc.Name;
 import ch.njol.skript.doc.Since;
 import ch.njol.skript.lang.Condition;
 import ch.njol.skript.lang.Expression;
 import ch.njol.skript.lang.ExpressionList;
 import ch.njol.skript.lang.SkriptParser.ParseResult;
+import ch.njol.skript.lang.VerboseAssert;
+import ch.njol.skript.localization.Language;
 import ch.njol.util.Kleenean;
+import org.bukkit.event.Event;
+import org.eclipse.jdt.annotation.Nullable;
 
 /**
  * @author Peter Güttinger
  */
 @Name("Exists/Is Set")
 @Description("Checks whether a given expression or variable is set.")
-@Example("{teams::%player's uuid%::preferred-team} is not set")
-@Example("""
-	on damage:
-		projectile exists
-		broadcast "%attacker% used a %projectile% to attack %victim%!"
-	""")
+@Examples("send whether {_var} exists to player")
 @Since("1.2")
 public class CondIsSet extends Condition implements VerboseAssert {
 	static {
 		Skript.registerCondition(CondIsSet.class,
-				"%~objects% (exist[s]|(is|are) set)",
-				"%~objects% (do[es](n't| not) exist|(is|are)(n't| not) set)");
+			"%~objects% (exist[s]|(is|are) set)",
+			"%~objects% (do[es](n't| not) exist|(is|are)(n't| not) set)");
 	}
-	
+
 	@SuppressWarnings("null")
 	private Expression<?> expr;
-	
+
 	@SuppressWarnings("null")
 	@Override
 	public boolean init(final Expression<?>[] exprs, final int matchedPattern, final Kleenean isDelayed, final ParseResult parseResult) {
@@ -45,7 +39,7 @@ public class CondIsSet extends Condition implements VerboseAssert {
 		setNegated(matchedPattern == 1);
 		return true;
 	}
-	
+
 	private boolean check(final Expression<?> expr, final Event e) {
 		if (expr instanceof ExpressionList) {
 			for (final Expression<?> ex : ((ExpressionList<?>) expr).getExpressions()) {
@@ -60,7 +54,7 @@ public class CondIsSet extends Condition implements VerboseAssert {
 		final Object[] all = expr.getAll(e);
 		return isNegated() ^ (all.length != 0);
 	}
-	
+
 	@Override
 	public boolean check(final Event e) {
 		return check(expr, e);
@@ -81,5 +75,5 @@ public class CondIsSet extends Condition implements VerboseAssert {
 	public String toString(final @Nullable Event e, final boolean debug) {
 		return expr.toString(e, debug) + (isNegated() ? " isn't" : " is") + " set";
 	}
-	
+
 }

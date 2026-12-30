@@ -144,12 +144,12 @@ public class ExprLoopValue extends SimpleExpression<Object> {
 		this.loop = loop;
 		return true;
 	}
-	
+
 	@Override
 	public boolean isSingle() {
 		return true;
 	}
-	
+
 	@Override
 	public Class<?> getReturnType() {
 		if (isIndex)

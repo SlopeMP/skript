@@ -1,6 +1,5 @@
 package ch.njol.skript.lang.simplification;
 
-
 import ch.njol.skript.classes.Changer;
 import ch.njol.skript.lang.Expression;
 import ch.njol.skript.lang.util.ContextlessEvent;

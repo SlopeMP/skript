@@ -12,11 +12,7 @@ import ch.njol.skript.lang.Variable;
 import ch.njol.skript.log.SkriptLogger;
 import ch.njol.skript.registrations.Classes;
 import ch.njol.skript.variables.SerializedVariable.Value;
-import ch.njol.util.Kleenean;
-import ch.njol.util.NonNullPair;
-import ch.njol.util.Pair;
-import ch.njol.util.StringUtils;
-import ch.njol.util.SynchronizedReference;
+import ch.njol.util.*;
 import ch.njol.util.coll.iterator.EmptyIterator;
 import ch.njol.yggdrasil.Yggdrasil;
 import com.google.common.collect.HashMultimap;
@@ -32,18 +28,8 @@ import org.skriptlang.skript.lang.converter.Converters;
 
 import java.lang.reflect.Constructor;
 import java.lang.reflect.InvocationTargetException;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.HashMap;
-import java.util.Iterator;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
+import java.util.*;
 import java.util.Map.Entry;
-import java.util.NoSuchElementException;
-import java.util.Optional;
-import java.util.Queue;
-import java.util.TreeMap;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
@@ -51,6 +37,7 @@ import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReadWriteLock;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
+import java.util.function.Function;
 
 /**
  * Handles all things related to variables.
@@ -86,8 +73,6 @@ public class Variables {
 	// Register some things with Yggdrasil
 	static {
 		registerStorage(FlatFileStorage.class, "csv", "file", "flatfile");
-		registerStorage(SQLiteStorage.class, "sqlite");
-		registerStorage(MySQLStorage.class, "mysql");
 		yggdrasil.registerSingleClass(Kleenean.class, "Kleenean");
 		// Register ConfigurationSerializable, Bukkit's serialization system
 		yggdrasil.registerClassResolver(new ConfigurationSerializer<ConfigurationSerializable>() {
@@ -102,9 +87,9 @@ public class Variables {
 			@Nullable
 			public String getID(@NotNull Class<?> c) {
 				if (ConfigurationSerializable.class.isAssignableFrom(c)
-						&& Classes.getSuperClassInfo(c) == Classes.getExactClassInfo(Object.class))
+					&& Classes.getSuperClassInfo(c) == Classes.getExactClassInfo(Object.class))
 					return CONFIGURATION_SERIALIZABLE_PREFIX +
-							ConfigurationSerialization.getAlias(c.asSubclass(ConfigurationSerializable.class));
+						ConfigurationSerialization.getAlias(c.asSubclass(ConfigurationSerializable.class));
 
 				return null;
 			}
@@ -114,11 +99,43 @@ public class Variables {
 			public Class<? extends ConfigurationSerializable> getClass(@NotNull String id) {
 				if (id.startsWith(CONFIGURATION_SERIALIZABLE_PREFIX))
 					return ConfigurationSerialization.getClassByAlias(
-							id.substring(CONFIGURATION_SERIALIZABLE_PREFIX.length()));
+						id.substring(CONFIGURATION_SERIALIZABLE_PREFIX.length()));
 
 				return null;
 			}
 		});
+	}
+
+	private static final Map<Class<?>, Function<Object, Object>> intermediaryMap = new ConcurrentHashMap<>();
+
+	public static boolean searchAndRunFirstVariableSetIntermediary(Object value, Object[] array, int index) {
+		for (Class<?> clazz : intermediaryMap.keySet()) {
+			if (!clazz.isAssignableFrom(value.getClass())) continue;
+			array[index] = intermediaryMap.get(clazz).apply(value);
+			return true;
+		}
+		return false;
+	}
+
+	public static <F> void registerVariableSetIntermediary(Class<F> clazz, Function<? super F, ?> intermediary) {
+		intermediaryMap.put(clazz, v -> intermediary.apply(clazz.cast(v)));
+	}
+
+	private static final Map<Class<?>, Function<Object, Object>> variableConverterMap = new ConcurrentHashMap<>();
+
+	public static @org.jetbrains.annotations.Nullable Object findAndRunConverter(String key, Event event, @Nullable Object object, boolean local) {
+		if (object == null) return null;
+		for (Class<?> clazz : variableConverterMap.keySet()) {
+			if (!clazz.isAssignableFrom(object.getClass())) continue;
+			Object converted = variableConverterMap.get(clazz).apply(object);
+			Variables.setVariable(key, converted, event, local);
+			return converted;
+		}
+		return object;
+	}
+
+	public static <F> void registerVariableConverter(Class<F> clazz, Function<? super F, ?> intermediary) {
+		variableConverterMap.put(clazz, v -> intermediary.apply(clazz.cast(v)));
 	}
 
 	/**
@@ -215,9 +232,9 @@ public class Variables {
 					// Initiate the right VariablesStorage class
 					VariablesStorage variablesStorage;
 					Optional<?> optional = TYPES.entries().stream()
-							.filter(entry -> entry.getValue().equalsIgnoreCase(type))
-							.map(Entry::getKey)
-							.findFirst();
+						.filter(entry -> entry.getValue().equalsIgnoreCase(type))
+						.map(Entry::getKey)
+						.findFirst();
 					if (!optional.isPresent()) {
 						if (!type.equalsIgnoreCase("disabled") && !type.equalsIgnoreCase("none")) {
 							Skript.error("Invalid database type '" + type + "'");
@@ -288,8 +305,8 @@ public class Variables {
 			int notStoredVariablesCount = onStoragesLoaded();
 			if (notStoredVariablesCount != 0) {
 				Skript.warning(notStoredVariablesCount + " variables were possibly discarded due to not belonging to any database " +
-						"(SQL databases keep such variables and will continue to generate this warning, " +
-						"while CSV discards them).");
+					"(SQL databases keep such variables and will continue to generate this warning, " +
+					"while CSV discards them).");
 			}
 
 			// Interrupt the loading logger thread to make it exit earlier
@@ -426,6 +443,11 @@ public class Variables {
 		return from.copy();
 	}
 
+	public static @Nullable Object copyVariables(@Nullable Object variables) {
+		if (variables instanceof VariablesMap variablesMap) return variablesMap.copy();
+		return null;
+	}
+
 	/**
 	 * Copies local variables from provider to user, runs action, then copies variables back to provider.
 	 * Removes local variables from user after action is finished.
@@ -478,11 +500,11 @@ public class Variables {
 				if (!changeQueue.isEmpty()) {
 					// Gets the last VariableChange made
 					VariableChange variableChange = changeQueue.stream()
-							.filter(change -> change.name.equals(n))
-							.reduce((first, second) -> second)
-									// Gets last value, as iteration is from head to tail,
-									//  and adding occurs at the tail (and we want the most recently added)
-							.orElse(null);
+						.filter(change -> change.name.equals(n))
+						.reduce((first, second) -> second)
+						// Gets last value, as iteration is from head to tail,
+						//  and adding occurs at the tail (and we want the most recently added)
+						.orElse(null);
 
 					if (variableChange != null) {
 						return variableChange.value;
@@ -530,7 +552,7 @@ public class Variables {
 				while (keys.hasNext()) {
 					key = keys.next();
 					if (key != null) {
-						next = Variable.convertIfOldPlayer(subName + key, local, event, Variables.getVariable(subName + key, event, local));
+						next = findAndRunConverter(subName + key, event, Variables.getVariable(subName + key, event, local), local);
 						if (next != null && !(next instanceof TreeMap))
 							return true;
 					}
@@ -703,7 +725,7 @@ public class Variables {
 	 * Access must be synchronised.
 	 */
 	private static final SynchronizedReference<Map<String, NonNullPair<Object, VariablesStorage>>> TEMP_VARIABLES =
-			new SynchronizedReference<>(new HashMap<>());
+		new SynchronizedReference<>(new HashMap<>());
 
 	/**
 	 * The amount of variable conflicts between variable storages where

@@ -86,7 +86,7 @@ public abstract class SectionExpression<Value> extends SimpleExpression<Value> {
 
 	@Override
 	public final boolean init(Expression<?>[] expressions, int matchedPattern, Kleenean isDelayed,
-                              ParseResult parseResult) {
+							  ParseResult parseResult) {
 		return section.init(expressions, matchedPattern, isDelayed, parseResult);
 	}
 
@@ -109,7 +109,7 @@ public abstract class SectionExpression<Value> extends SimpleExpression<Value> {
 	 */
 	@Deprecated(since = "2.12", forRemoval = true)
 	protected Trigger loadCode(SectionNode sectionNode, String name,
-			@Nullable Runnable afterLoading, Class<? extends Event>... events) {
+							   @Nullable Runnable afterLoading, Class<? extends Event>... events) {
 		return loadCode(sectionNode, name, null, afterLoading, events);
 	}
 
@@ -135,7 +135,7 @@ public abstract class SectionExpression<Value> extends SimpleExpression<Value> {
 	 */
 	@SafeVarargs
 	protected final Trigger loadCode(SectionNode sectionNode, String name,
-			@Nullable Runnable beforeLoading, @Nullable Runnable afterLoading, Class<? extends Event>... events) {
+									 @Nullable Runnable beforeLoading, @Nullable Runnable afterLoading, Class<? extends Event>... events) {
 		return section.loadCodeTask(sectionNode, name, beforeLoading, afterLoading, events);
 	}
 

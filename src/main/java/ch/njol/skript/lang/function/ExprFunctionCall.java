@@ -11,7 +11,6 @@ import org.apache.commons.lang3.ArrayUtils;
 import org.bukkit.event.Event;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.skriptlang.skript.common.function.FunctionReference;
 import org.skriptlang.skript.lang.converter.Converters;
 
 import java.lang.reflect.Array;
@@ -28,14 +27,14 @@ public class ExprFunctionCall<T> extends SimpleExpression<T> implements KeyProvi
 	private final Map<Event, String[]> cache = Collections.synchronizedMap(new WeakHashMap<>());
 
 	public ExprFunctionCall(FunctionReference<T> function) {
-		this(function, CollectionUtils.array(function.signature().returnType()));
+		this(function, CollectionUtils.array(function.getSignature().getReturnType().getC()));
 	}
 
 	@SuppressWarnings("unchecked")
 	public ExprFunctionCall(FunctionReference<?> reference, Class<? extends T>[] expectedReturnTypes) {
 		this.reference = reference;
 
-		Class<?> functionReturnType = reference.signature().returnType();
+		Class<?> functionReturnType = reference.getSignature().getReturnType().getC();
 		Class<?> returnType = Utils.getComponentType(functionReturnType);
 		if (CollectionUtils.containsSuperclass(expectedReturnTypes, returnType)) {
 			// Function returns expected type already
@@ -60,8 +59,8 @@ public class ExprFunctionCall<T> extends SimpleExpression<T> implements KeyProvi
 			values = (Object[]) execute;
 		}
 
-		String[] keys = reference.function().returnedKeys();
-		reference.function().resetReturnValue();
+		String[] keys = reference.getFunction().returnedKeys();
+		reference.getFunction().resetReturnValue();
 
 		//noinspection unchecked
 		T[] convertedValues = (T[]) Array.newInstance(returnType, values != null ? values.length : 0);
@@ -103,13 +102,10 @@ public class ExprFunctionCall<T> extends SimpleExpression<T> implements KeyProvi
 		if (CollectionUtils.containsSuperclass(to, getReturnType()))
 			return (Expression<? extends R>) this;
 
-		Class<?> returns = reference.signature().returnType();
-		if (returns == null)
-			return null;
-
+		Class<?> returns = reference.getSignature().getReturnType().getC();
 		Class<?> converterType = Utils.getComponentType(returns);
 
-		if (converterType != null && Converters.converterExists(converterType, to))
+		if (Converters.converterExists(converterType, to))
 			return new ExprFunctionCall<>(reference, to);
 		return null;
 	}
@@ -148,7 +144,7 @@ public class ExprFunctionCall<T> extends SimpleExpression<T> implements KeyProvi
 	private static String[] generateNumericalKeys(int length) {
 		String[] keys = new String[length];
 		for (int i = 0; i < length; i++)
-			keys[i] = String.valueOf(i + 1);
+			keys[i] = String.valueOf(i);
 		return keys;
 	}
 

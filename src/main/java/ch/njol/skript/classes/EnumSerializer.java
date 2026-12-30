@@ -1,14 +1,31 @@
+/**
+ *   This file is part of Skript.
+ *
+ *  Skript is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 3 of the License, or
+ *  (at your option) any later version.
+ *
+ *  Skript is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *  GNU General Public License for more details.
+ *
+ *  You should have received a copy of the GNU General Public License
+ *  along with Skript.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ * Copyright Peter Güttinger, SkriptLang team and contributors
+ */
 package ch.njol.skript.classes;
 
 import ch.njol.yggdrasil.ClassResolver;
 import ch.njol.yggdrasil.Fields;
-import org.jetbrains.annotations.Nullable;
+import org.eclipse.jdt.annotation.Nullable;
 
 import java.io.StreamCorruptedException;
 
 /**
  * Mainly kept for backwards compatibility, but also serves as {@link ClassResolver} for enums.
- * This won't be used for saving to output stream, but is useful when saving to {@link Fields} representations.
  */
 public class EnumSerializer<T extends Enum<T>> extends Serializer<T> {
 	
@@ -22,7 +39,7 @@ public class EnumSerializer<T extends Enum<T>> extends Serializer<T> {
 	 * Enum serialization has been using String serialization since Skript (2.7)
 	 */
 	@Override
-	@Deprecated(since = "2.3.0", forRemoval = true)
+	@Deprecated
 	@Nullable
 	public T deserialize(String s) {
 		try {
@@ -39,23 +56,21 @@ public class EnumSerializer<T extends Enum<T>> extends Serializer<T> {
 	
 	@Override
 	public boolean canBeInstantiated() {
+		assert false;
 		return false;
 	}
 	
 	@Override
 	public Fields serialize(T e) {
 		Fields fields = new Fields();
-		fields.putObject("name", e.name());
+		fields.putPrimitive("name", e.name());
 		return fields;
 	}
 	
 	@Override
 	public T deserialize(Fields fields) {
 		try {
-			String name = fields.getAndRemoveObject("name", String.class);
-			if (name == null)
-				return null;
-			return Enum.valueOf(c, name);
+			return Enum.valueOf(c, fields.getAndRemovePrimitive("name", String.class));
 		} catch (IllegalArgumentException | StreamCorruptedException e) {
 			return null;
 		}

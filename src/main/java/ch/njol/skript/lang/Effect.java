@@ -32,7 +32,7 @@ public abstract class Effect extends Statement implements SyntaxRuntimeErrorProd
 
 	/**
 	 * Executes this effect.
-	 * 
+	 *
 	 * @param event The event with which this effect will be executed
 	 */
 	protected abstract void execute(Event event);

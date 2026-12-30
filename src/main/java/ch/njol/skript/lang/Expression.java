@@ -10,9 +10,8 @@ import ch.njol.skript.lang.util.ConvertedExpression;
 import ch.njol.skript.lang.util.SimpleExpression;
 import ch.njol.skript.log.ErrorQuality;
 import ch.njol.skript.registrations.Classes;
-import ch.njol.skript.util.slot.Slot;
+import ch.njol.skript.variables.Variables;
 import org.bukkit.event.Event;
-import org.bukkit.inventory.ItemStack;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -66,7 +65,7 @@ public interface Expression<T> extends SyntaxElement, Debuggable, Loopable<T>, S
 	 * The returned array must not contain any null values.
 	 * <p>
 	 * Do not use this in conditions, use {@link #check(Event, Predicate, boolean)} instead.
-	 * 
+	 *
 	 * @param event The event
 	 * @return An array of values of this expression which must neither be null nor contain nulls, and which must not be an internal array.
 	 */
@@ -269,7 +268,7 @@ public interface Expression<T> extends SyntaxElement, Debuggable, Loopable<T>, S
 
 	/**
 	 * @return Whether this expression returns nested structures
-	 * @see #returnNestedStructures(boolean) 
+	 * @see #returnNestedStructures(boolean)
 	 */
 	default boolean returnsNestedStructures() {
 		return false;
@@ -396,8 +395,8 @@ public interface Expression<T> extends SyntaxElement, Debuggable, Loopable<T>, S
 
 		@SuppressWarnings("DataFlowIssue")
 		Class<?>[] validClasses = Arrays.stream(acceptChange(ChangeMode.SET))
-				.map(c -> c.isArray() ? c.getComponentType() : c)
-				.toArray(Class<?>[]::new);
+			.map(c -> c.isArray() ? c.getComponentType() : c)
+			.toArray(Class<?>[]::new);
 
 		List<R> newValues = new ArrayList<>();
 		for (T value : values) {
@@ -430,16 +429,7 @@ public interface Expression<T> extends SyntaxElement, Debuggable, Loopable<T>, S
 			newDelta = new Object[delta.length];
 			for (int i = 0; i < delta.length; i++) {
 				Object value = delta[i];
-				if (value instanceof Slot) {
-					ItemStack item = ((Slot) value).getItem();
-					if (item != null) {
-						item = item.clone(); // ItemStack in inventory is mutable
-					}
-
-					newDelta[i] = item;
-				} else {
-					newDelta[i] = Classes.clone(delta[i]);
-				}
+				if (!Variables.searchAndRunFirstVariableSetIntermediary(value, newDelta, i)) newDelta[i] = Classes.clone(delta[i]);
 			}
 		}
 		// Everything else (inventories, actions, etc.) does not need special handling

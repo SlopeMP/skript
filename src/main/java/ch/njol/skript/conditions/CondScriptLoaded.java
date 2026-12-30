@@ -3,7 +3,7 @@ package ch.njol.skript.conditions;
 import ch.njol.skript.ScriptLoader;
 import ch.njol.skript.Skript;
 import ch.njol.skript.doc.Description;
-import ch.njol.skript.doc.Example;
+import ch.njol.skript.doc.Examples;
 import ch.njol.skript.doc.Name;
 import ch.njol.skript.doc.Since;
 import ch.njol.skript.lang.Condition;
@@ -12,20 +12,24 @@ import ch.njol.skript.lang.SkriptParser.ParseResult;
 import ch.njol.skript.lang.parser.ParserInstance;
 import ch.njol.util.Kleenean;
 import org.bukkit.event.Event;
-import org.jetbrains.annotations.Nullable;
+import org.eclipse.jdt.annotation.Nullable;
 import org.skriptlang.skript.lang.script.Script;
+
+import java.io.File;
 
 @Name("Is Script Loaded")
 @Description("Check if the current script, or another script, is currently loaded.")
-@Example("script is loaded")
-@Example("script \"example.sk\" is loaded")
+@Examples({
+	"script is loaded",
+	"script \"example.sk\" is loaded"
+})
 @Since("2.2-dev31")
 public class CondScriptLoaded extends Condition {
 
 	static {
 		Skript.registerCondition(CondScriptLoaded.class,
-				"script[s] [%-strings%] (is|are) loaded",
-				"script[s] [%-strings%] (isn't|is not|aren't|are not) loaded"
+			"script[s] [%-strings%] (is|are) loaded",
+			"script[s] [%-strings%] (isn't|is not|aren't|are not) loaded"
 		);
 	}
 
@@ -58,8 +62,8 @@ public class CondScriptLoaded extends Condition {
 		if (scripts == null)
 			return ScriptLoader.getLoadedScripts().contains(currentScript) ^ isNegated();
 		return scripts.check(event, scriptName -> {
-			Script script = ScriptLoader.getLoadedScriptFromName(scriptName);
-			return script != null;
+			File scriptFile = ScriptLoader.getScriptFromName(scriptName);
+			return scriptFile != null && ScriptLoader.getLoadedScripts().contains(ScriptLoader.getScript(scriptFile));
 		}, isNegated());
 	}
 

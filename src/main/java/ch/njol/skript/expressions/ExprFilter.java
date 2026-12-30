@@ -36,9 +36,9 @@ public class ExprFilter extends SimpleExpression<Object> implements InputSource,
 
 	static {
 		Skript.registerExpression(ExprFilter.class, Object.class, ExpressionType.COMBINED,
-				"%objects% (where|that match) \\[<.+>\\]",
-				"%objects% (where|that match) \\(<.+>\\)"
-			);
+			"%objects% (where|that match) \\[<.+>\\]",
+			"%objects% (where|that match) \\(<.+>\\)"
+		);
 		if (!ParserInstance.isRegistered(InputData.class))
 			ParserInstance.registerData(InputData.class, InputData::new);
 	}

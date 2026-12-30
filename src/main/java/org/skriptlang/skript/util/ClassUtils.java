@@ -13,7 +13,7 @@ public final class ClassUtils {
 	 */
 	public static boolean isNormalClass(Class<?> clazz) {
 		return !clazz.isAnnotation() && !clazz.isArray() && !clazz.isPrimitive()
-				&& !clazz.isInterface() && !Modifier.isAbstract(clazz.getModifiers());
+			&& !clazz.isInterface() && !Modifier.isAbstract(clazz.getModifiers());
 	}
 
 	/**

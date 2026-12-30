@@ -11,7 +11,6 @@ import org.bukkit.event.Event;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.skriptlang.skript.log.runtime.SyntaxRuntimeErrorProducer;
 
 import java.util.ArrayList;
 import java.util.Iterator;
@@ -43,7 +42,7 @@ import java.util.function.Supplier;
  *
  * @see Skript#registerSection(Class, String...)
  */
-public abstract class Section extends TriggerSection implements SyntaxElement, SyntaxRuntimeErrorProducer {
+public abstract class Section extends TriggerSection implements SyntaxElement {
 
 	private Node node;
 
@@ -61,7 +60,7 @@ public abstract class Section extends TriggerSection implements SyntaxElement, S
 		SectionContext sectionContext = getParser().getData(SectionContext.class);
 		return sectionContext.attemptClaim(this, parseResult.expr,
 			(context, syntax) -> init(expressions, matchedPattern, isDelayed, parseResult,
-											context.sectionNode, context.triggerItems));
+				context.sectionNode, context.triggerItems));
 	}
 
 	public abstract boolean init(Expression<?>[] expressions,
@@ -86,16 +85,9 @@ public abstract class Section extends TriggerSection implements SyntaxElement, S
 		sections.add(this);
 		parser.setCurrentSections(sections);
 
-		Kleenean hadDelayBefore = parser.getHasDelayBefore();
 		try {
 			setTriggerItems(ScriptLoader.loadItems(sectionNode));
 		} finally {
-			if (hadDelayBefore != parser.getHasDelayBefore()) { // the loaded elements caused a delay
-				ExecutionIntent intent = triggerExecutionIntent();
-				if (intent instanceof ExecutionIntent.StopTrigger) { // execution is guaranteed to stop, delay has no effect
-					parser.setHasDelayBefore(hadDelayBefore);
-				}
-			}
 			parser.setCurrentSections(previousSections);
 		}
 	}
@@ -183,12 +175,12 @@ public abstract class Section extends TriggerSection implements SyntaxElement, S
 	 * if the loaded section has a possible or definite delay in it.
 	 */
 	protected void loadOptionalCode(SectionNode sectionNode) {
-		ParserInstance parser = getParser();
-		Kleenean hadDelayBefore = parser.getHasDelayBefore();
+		Kleenean hadDelayBefore = getParser().getHasDelayBefore();
 		loadCode(sectionNode);
-		if (!hadDelayBefore.isTrue() && !parser.getHasDelayBefore().isFalse()) {
-			parser.setHasDelayBefore(Kleenean.UNKNOWN);
-		}
+		if (hadDelayBefore.isTrue())
+			return;
+		if (!getParser().getHasDelayBefore().isFalse())
+			getParser().setHasDelayBefore(Kleenean.UNKNOWN);
 	}
 
 	@Nullable
@@ -338,11 +330,6 @@ public abstract class Section extends TriggerSection implements SyntaxElement, S
 			return owner != null;
 		}
 
-	}
-
-	@Override
-	public Node getNode() {
-		return node;
 	}
 
 	@Override

@@ -1,16 +1,5 @@
 package ch.njol.skript.variables;
 
-import java.io.File;
-import java.io.IOException;
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.Set;
-import java.util.concurrent.LinkedBlockingQueue;
-import java.util.regex.Pattern;
-import java.util.regex.PatternSyntaxException;
-
-import org.jetbrains.annotations.Nullable;
-
 import ch.njol.skript.Skript;
 import ch.njol.skript.config.SectionNode;
 import ch.njol.skript.lang.ParseContext;
@@ -22,6 +11,15 @@ import ch.njol.skript.util.Task;
 import ch.njol.skript.util.Timespan;
 import ch.njol.skript.variables.SerializedVariable.Value;
 import ch.njol.util.Closeable;
+import org.jetbrains.annotations.Nullable;
+
+import java.io.File;
+import java.io.IOException;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.regex.Pattern;
+import java.util.regex.PatternSyntaxException;
 
 /**
  * A variable storage is holds the means and methods of storing variables.
@@ -29,10 +27,8 @@ import ch.njol.util.Closeable;
  * This is usually some sort of database, and could be as simply as a text file.
  *
  * @see FlatFileStorage
- * @see DatabaseStorage
  */
 // FIXME ! large databases (>25 MB) cause the server to be unresponsive instead of loading slowly
-@SuppressWarnings({"SuspiciousIndentAfterControlStatement", "removal"})
 public abstract class VariablesStorage implements Closeable {
 
 	/**
@@ -256,15 +252,15 @@ public abstract class VariablesStorage implements Closeable {
 					} else if (toKeep >= 1) {
 						removeBackups = true;
 					}
-					if (startBackup) {
-						startBackupTask(backupInterval, removeBackups, toKeep);
-					} else {
-						try {
-							FileUtils.backupPurge(file, toKeep);
-						} catch (IOException e) {
-							Skript.error("Variables backup wipe failed: " + e.getLocalizedMessage());
-						}
+				if (startBackup) {
+					startBackupTask(backupInterval, removeBackups, toKeep);
+				} else {
+					try {
+						FileUtils.backupPurge(file, toKeep);
+					} catch (IOException e) {
+						Skript.error("Variables backup wipe failed: " + e.getLocalizedMessage());
 					}
+				}
 			}
 		}
 

@@ -5,12 +5,11 @@ import org.skriptlang.skript.registration.SyntaxRegistry;
 import org.skriptlang.skript.util.Registry;
 import org.skriptlang.skript.util.ViewProvider;
 
-import java.util.Collection;
 import java.util.function.Supplier;
 
 class SkriptAddonImpl {
 
-	static final class UnmodifiableAddon implements SkriptAddon {
+	static class UnmodifiableAddon implements SkriptAddon {
 
 		private final SkriptAddon addon;
 		private final Localizer unmodifiableLocalizer;
@@ -48,9 +47,9 @@ class SkriptAddonImpl {
 		@Override
 		public <R extends Registry<?>> R registry(Class<R> registryClass) {
 			R registry = addon.registry(registryClass);
-			if (registry instanceof ViewProvider<?> viewProvider) {
+			if (registry instanceof ViewProvider) {
 				//noinspection unchecked
-				registry = (R) viewProvider.unmodifiableView();
+				registry = ((ViewProvider<R>) registry).unmodifiableView();
 			}
 			return registry;
 		}
@@ -58,18 +57,6 @@ class SkriptAddonImpl {
 		@Override
 		public <R extends Registry<?>> R registry(Class<R> registryClass, Supplier<R> putIfAbsent) {
 			throw new UnsupportedOperationException("Cannot store registries on an unmodifiable addon");
-		}
-
-		@Override
-		public Collection<Registry<?>> registries() {
-			return addon.registries().stream()
-				.map(registry -> {
-					if (registry instanceof ViewProvider<?> viewProvider) {
-						return (Registry<?>) viewProvider.unmodifiableView();
-					}
-					return registry;
-				})
-				.toList();
 		}
 
 		@Override
@@ -85,11 +72,6 @@ class SkriptAddonImpl {
 		@Override
 		public void loadModules(AddonModule... modules) {
 			throw new UnsupportedOperationException("Cannot load modules using an unmodifiable addon");
-		}
-
-		@Override
-		public SkriptAddon unmodifiableView() {
-			return this;
 		}
 
 	}

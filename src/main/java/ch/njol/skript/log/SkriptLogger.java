@@ -1,19 +1,34 @@
+/**
+ *   This file is part of Skript.
+ *
+ *  Skript is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 3 of the License, or
+ *  (at your option) any later version.
+ *
+ *  Skript is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *  GNU General Public License for more details.
+ *
+ *  You should have received a copy of the GNU General Public License
+ *  along with Skript.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ * Copyright Peter Güttinger, SkriptLang team and contributors
+ */
 package ch.njol.skript.log;
-
-import java.util.Collection;
-import java.util.logging.Level;
-import java.util.logging.Logger;
-
-import org.bukkit.Bukkit;
-import org.bukkit.command.CommandSender;
-import org.bukkit.command.ConsoleCommandSender;
-import org.jetbrains.annotations.Nullable;
 
 import ch.njol.skript.Skript;
 import ch.njol.skript.config.Node;
 import ch.njol.skript.lang.parser.ParserInstance;
 import ch.njol.skript.log.LogHandler.LogResult;
-import org.skriptlang.skript.bukkit.text.TextComponentParser;
+import org.bukkit.Bukkit;
+import org.bukkit.util.LoggerUtils;
+import org.eclipse.jdt.annotation.Nullable;
+import org.slf4j.Logger;
+
+import java.util.Collection;
+import java.util.logging.Level;
 
 /**
  * @author Peter Güttinger
@@ -31,7 +46,7 @@ public abstract class SkriptLogger {
 	public final static Level DEBUG = Level.INFO; // CraftBukkit 1.7+ uses the worst logging library I've ever encountered
 
 	@SuppressWarnings("null")
-	public final static Logger LOGGER = Bukkit.getServer() != null ? Bukkit.getLogger() : Logger.getLogger(Logger.GLOBAL_LOGGER_NAME); // cannot use Bukkit in tests
+	public final static Logger LOGGER = Bukkit.getBetterLogger();
 	
 	private static HandlerList getHandlers() {
 		return ParserInstance.get().getHandlers();
@@ -74,7 +89,6 @@ public abstract class SkriptLogger {
 	 * @see CountingLogHandler
 	 * @see ErrorDescLogHandler
 	 * @see FilteringLogHandler
-	 * @see RedirectingLogHandler
 	 */
 	public static <T extends LogHandler> T startLogHandler(T h) {
 		getHandlers().add(h);
@@ -89,7 +103,7 @@ public abstract class SkriptLogger {
 			int i = 1;
 			while (!h.equals(handlers.remove()))
 				i++;
-			LOGGER.severe("[Skript] " + i + " log handler" + (i == 1 ? " was" : "s were") + " not stopped properly!" +
+			LoggerUtils.log(LOGGER, Level.SEVERE, "<skript_minestom_tag> " + i + " log handler" + (i == 1 ? " was" : "s were") + " not stopped properly!" +
 				" (at " + getCaller() + ") " +
 				"[if you're a server admin and you see this message please file a bug report at https://github.com/SkriptLang/skript/issues if there is not already one]");
 		}
@@ -151,7 +165,7 @@ public abstract class SkriptLogger {
 	public static void log(@Nullable LogEntry entry) {
 		if (entry == null)
 			return;
-		if (Skript.debug() && getNode() != null && getNode().debug())
+		if (Skript.testing() && getNode() != null && getNode().debug())
 			System.out.print("---> " + entry.level + "/" + ErrorQuality.get(entry.quality) + ": " + entry + " ::" + LogEntry.findCaller());
 		for (LogHandler h : getHandlers()) {
 			LogResult r = h.log(entry);
@@ -166,15 +180,7 @@ public abstract class SkriptLogger {
 			}
 		}
 		entry.logged();
-
-		// In a testing environment, we do not want to pollute console with these debug messages.
-		// It is desirable that the logging process still runs to near completion, as it provides additional testing
-		//  for syntax implementations (e.g. toString functionality).
-		if (Skript.testing() && entry.getLevel() == DEBUG) {
-			return;
-		}
-
-		sendFormatted(Bukkit.getConsoleSender(), Skript.getSkriptPrefix() + entry.toFormattedString());
+		LoggerUtils.log(LOGGER, entry.getLevel(), "<skript_minestom_tag> " + entry.toFormattedString());
 	}
 	
 	public static void logAll(Collection<LogEntry> entries) {
@@ -194,18 +200,4 @@ public abstract class SkriptLogger {
 	public static boolean log(Verbosity minVerb) {
 		return minVerb.compareTo(verbosity) <= 0;
 	}
-
-	/**
-	 * Sends the given formatted message to the given {@link CommandSender}.
-	 */
-	public static void sendFormatted(CommandSender commandSender, String message) {
-		if (commandSender instanceof ConsoleCommandSender) {
-			for (String s : message.split("\n")) {
-				commandSender.sendMessage(TextComponentParser.instance().parse(s));
-			}
-		} else {
-			commandSender.sendMessage(TextComponentParser.instance().parse(message));
-		}
-	}
-
 }

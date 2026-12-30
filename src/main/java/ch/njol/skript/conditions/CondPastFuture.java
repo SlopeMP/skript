@@ -2,15 +2,13 @@ package ch.njol.skript.conditions;
 
 import ch.njol.skript.Skript;
 import ch.njol.skript.doc.Description;
-import ch.njol.skript.doc.Example;
+import ch.njol.skript.doc.Examples;
 import ch.njol.skript.doc.Name;
 import ch.njol.skript.doc.Since;
 import ch.njol.skript.expressions.ExprNow;
 import ch.njol.skript.lang.Condition;
 import ch.njol.skript.lang.Expression;
 import ch.njol.skript.lang.ExpressionList;
-import ch.njol.skript.lang.Literal;
-import ch.njol.skript.lang.SimplifiedCondition;
 import ch.njol.skript.lang.SkriptParser.ParseResult;
 import ch.njol.skript.util.Date;
 import ch.njol.util.Kleenean;
@@ -22,30 +20,28 @@ import org.jetbrains.annotations.Nullable;
 	"Checks whether a date is in the past or future.",
 	"Note that using the 'now' expression will not be in the past or future when used directly in the condition."
 })
-@Example("""
-	set {_date} to now
-	wait 5 seconds
-	if {_date} is in the past:
-		# this will be true
-	""")
-@Example("""
-	if now is in the future:
-		# this will be false
-	""")
-@Example("""
-	set {_dates::*} to 1 day from now, 12 days from now, and 1 year from now
-	if {_dates::*} are in the future:
-		# this will be true
-	if {_dates::*} have passed:
-		# this will be false
-	""")
-@Since("2.10")
+@Examples({
+	"set {_date} to now",
+	"wait 5 seconds",
+	"if {_date} is in the past:",
+	"\t# this will be true",
+	"",
+	"if now is in the future:",
+	"\t# this will be false",
+	"",
+	"set {_dates::*} to 1 day from now, 12 days from now, and 1 year from now",
+	"if {_dates::*} are in the future:",
+	"\t# this will be true",
+	"if {_dates::*} have passed:",
+	"\t# this will be false"
+})
+@Since("INSERT VERSION")
 public class CondPastFuture extends Condition {
 
 	static {
 		Skript.registerCondition(CondPastFuture.class,
-				"%dates% (is|are)[negated:(n't| not)] in the (past|:future)",
-				"%dates% ha(s|ve)[negated:(n't| not)] passed");
+			"%dates% (is|are)[negated:(n't| not)] in the (past|:future)",
+			"%dates% ha(s|ve)[negated:(n't| not)] passed");
 	}
 
 	private Expression<Date> dates;
@@ -80,13 +76,6 @@ public class CondPastFuture extends Condition {
 		if (isFuture)
 			return dates.check(event, date -> date.compareTo(new Date()) > 0, isNegated());
 		return dates.check(event, date -> date.compareTo(new Date()) < 0, isNegated());
-	}
-
-	@Override
-	public Condition simplify() {
-		if (dates instanceof Literal<Date>)
-			return SimplifiedCondition.fromCondition(this);
-		return this;
 	}
 
 	@Override

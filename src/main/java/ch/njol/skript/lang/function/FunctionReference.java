@@ -1,11 +1,30 @@
+/**
+ *   This file is part of Skript.
+ *
+ *  Skript is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 3 of the License, or
+ *  (at your option) any later version.
+ *
+ *  Skript is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *  GNU General Public License for more details.
+ *
+ *  You should have received a copy of the GNU General Public License
+ *  along with Skript.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ * Copyright Peter Güttinger, SkriptLang team and contributors
+ */
 package ch.njol.skript.lang.function;
+
 
 import ch.njol.skript.Skript;
 import ch.njol.skript.SkriptAPIException;
+import ch.njol.skript.classes.ClassInfo;
 import ch.njol.skript.config.Node;
-import ch.njol.skript.lang.*;
-import ch.njol.skript.lang.function.FunctionRegistry.Retrieval;
-import ch.njol.skript.lang.function.FunctionRegistry.RetrievalResult;
+import ch.njol.skript.lang.Expression;
+import ch.njol.skript.lang.SkriptParser;
 import ch.njol.skript.log.RetainingLogHandler;
 import ch.njol.skript.log.SkriptLogger;
 import ch.njol.skript.registrations.Classes;
@@ -14,51 +33,50 @@ import ch.njol.skript.util.LiteralUtils;
 import ch.njol.skript.util.Utils;
 import ch.njol.util.StringUtils;
 import org.bukkit.event.Event;
-import org.jetbrains.annotations.Nullable;
-import org.skriptlang.skript.common.function.FunctionReference.Argument;
-import org.skriptlang.skript.common.function.FunctionReference.ArgumentType;
-import org.skriptlang.skript.common.function.Parameter;
-import org.skriptlang.skript.common.function.Parameter.Modifier;
-import org.skriptlang.skript.common.function.Parameter.Modifier.RangedModifier;
+import org.eclipse.jdt.annotation.Nullable;
 import org.skriptlang.skript.lang.converter.Converters;
 import org.skriptlang.skript.util.Executable;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.StringJoiner;
 import java.util.stream.Collectors;
 
 /**
- * @deprecated Use {@link org.skriptlang.skript.common.function.FunctionReference} instead.
+ * Reference to a Skript function.
  */
-@Deprecated(forRemoval = true, since = "2.14")
 public class FunctionReference<T> implements Contract, Executable<Event, T[]> {
 
 	private static final String AMBIGUOUS_ERROR =
 		"Skript cannot determine which function named '%s' to call. " +
-		"The following functions were matched: %s. " +
-		"Try clarifying the type of the arguments using the 'value within' expression.";
-
+			"The following functions were matched: %s. " +
+			"Try clarifying the type of the arguments using the 'value within' expression.";
+	
 	/**
 	 * Name of function that is called, for logging purposes.
 	 */
 	final String functionName;
-
+	
 	/**
 	 * Signature of referenced function. If {@link #validateFunction(boolean)}
 	 * succeeds, this is not null.
 	 */
-	private @Nullable Signature<? extends T> signature;
-
+	@Nullable
+	private Signature<? extends T> signature;
+	
 	/**
 	 * Actual function reference. Null before the function is called for first
 	 * time.
 	 */
-	private @Nullable Function<? extends T> function;
-
+	@Nullable
+	private Function<? extends T> function;
+	
 	/**
 	 * If all function parameters can be condensed to a single list.
 	 */
 	private boolean singleListParam;
-
+	
 	/**
 	 * Definitions of function parameters.
 	 */
@@ -69,24 +87,26 @@ public class FunctionReference<T> implements Contract, Executable<Event, T[]> {
 	 * Used for verifying correctness of the function signature.
 	 */
 	private boolean single;
-
+	
 	/**
 	 * Return types expected from this function. Used for verifying correctness
 	 * of the function signature.
 	 */
 	@Nullable
 	final Class<? extends T>[] returnTypes;
-
+	
 	/**
 	 * Node for {@link #validateFunction(boolean)} to use for logging.
 	 */
-	private final @Nullable Node node;
-
+	@Nullable
+	private final Node node;
+	
 	/**
 	 * Script in which this reference is found. Used for function unload
 	 * safety checks.
 	 */
-	public final @Nullable String script;
+	@Nullable
+	public final String script;
 
 	/**
 	 * The contract for this function (typically the function reference itself).
@@ -95,8 +115,8 @@ public class FunctionReference<T> implements Contract, Executable<Event, T[]> {
 	private Contract contract;
 
 	public FunctionReference(
-		String functionName, @Nullable Node node, @Nullable String script,
-		@Nullable Class<? extends T>[] returnTypes, Expression<?>[] params
+			String functionName, @Nullable Node node, @Nullable String script,
+			@Nullable Class<? extends T>[] returnTypes, Expression<?>[] params
 	) {
 		this.functionName = functionName;
 		this.node = node;
@@ -109,12 +129,9 @@ public class FunctionReference<T> implements Contract, Executable<Event, T[]> {
 	public boolean validateParameterArity(boolean first) {
 		if (!first && script == null)
 			return false;
-
-		Signature<?> sign = getRegisteredSignature();
-
+		Signature<?> sign = Functions.getSignature(functionName, script);
 		if (sign == null)
 			return false;
-
 		// Not enough parameters
 		return parameters.length >= sign.getMinParameters();
 	}
@@ -138,8 +155,8 @@ public class FunctionReference<T> implements Contract, Executable<Event, T[]> {
 		Signature<?> sign = getRegisteredSignature();
 
 		StringJoiner args = new StringJoiner(", ");
-		for (Class<?> parameterType : parameterTypes) {
-			args.add(Classes.getSuperClassInfo(Utils.getComponentType(parameterType)).getCodeName());
+		for (Expression<?> parameterType : parameters) {
+			args.add(Classes.getSuperClassInfo(Utils.getComponentType(parameterType.getReturnType())).getCodeName());
 		}
 		String stringified = "%s(%s)".formatted(functionName, args);
 
@@ -158,7 +175,8 @@ public class FunctionReference<T> implements Contract, Executable<Event, T[]> {
 		// Validate that return types are what caller expects they are
 		Class<? extends T>[] expectedReturnTypes = this.returnTypes;
 		if (expectedReturnTypes != null) {
-			Class<?> candidateReturnType = sign.returnType();
+			ClassInfo<?> info = sign.getReturnType();
+			Class<?> candidateReturnType = info == null ? null : info.getC();
 			if (candidateReturnType == null) {
 				if (first) {
 					Skript.error("The function '" + stringified + "' doesn't return any value.");
@@ -191,7 +209,7 @@ public class FunctionReference<T> implements Contract, Executable<Event, T[]> {
 		}
 
 		// Validate parameter count
-		singleListParam = sign.getMaxParameters() == 1 && !sign.parameters().getFirst().isSingle();
+		singleListParam = sign.getMaxParameters() == 1 && !sign.getParameters()[0].single;
 		if (!singleListParam) { // Check that parameter count is within allowed range
 			// Too many parameters
 			if (parameters.length > sign.getMaxParameters()) {
@@ -228,7 +246,7 @@ public class FunctionReference<T> implements Contract, Executable<Event, T[]> {
 
 		// Check parameter types
 		for (int i = 0; i < parameters.length; i++) {
-			Parameter<?> signatureParam = sign.parameters().get(singleListParam ? 0 : i);
+			Parameter<?> signatureParam = sign.getParameters()[singleListParam ? 0 : i];
 			RetainingLogHandler log = SkriptLogger.startRetainingLog();
 			try {
 				Class<?> target = Utils.getComponentType(signatureParam.type());
@@ -252,7 +270,7 @@ public class FunctionReference<T> implements Contract, Executable<Event, T[]> {
 						function = previousFunction;
 					}
 					return false;
-				} else if (signatureParam.isSingle() && !exprParam.isSingle()) {
+				} else if (signatureParam.single && !exprParam.isSingle()) {
 					if (first) {
 						Skript.error("The " + StringUtils.fancyOrderNumber(i + 1) + " argument given to the function '" + functionName + "' is plural, "
 							+ "but a single argument was expected");
@@ -264,17 +282,6 @@ public class FunctionReference<T> implements Contract, Executable<Event, T[]> {
 					return false;
 				}
 
-				// check ranged parameters
-				if (signatureParam.hasModifier(Modifier.RANGED) && exprParam instanceof Literal<?> literalParam) {
-					RangedModifier<?> range = signatureParam.getModifier(RangedModifier.class);
-					if (!range.inRange(literalParam.getArray())) {
-						Skript.error("The argument '" + signatureParam.name() +"' only accepts values between "
-							+ Classes.toString(range.getMin()) + " and " + Classes.toString(range.getMax()) + ". "
-							+ "Provided: " + literalParam.toString(null, Skript.debug()));
-						return false;
-					}
-				}
-
 				parameters[i] = exprParam;
 			} finally {
 				log.printLog();
@@ -284,31 +291,13 @@ public class FunctionReference<T> implements Contract, Executable<Event, T[]> {
 		//noinspection unchecked
 		signature = (Signature<? extends T>) sign;
 
-		//noinspection unchecked
-		Argument<Expression<?>>[] arguments = (Argument<Expression<?>>[]) Arrays.stream(parameters)
-			.map(it -> new Argument<>(ArgumentType.UNNAMED, null, it))
-			.toArray(Argument[]::new);
-
-		sign.calls().add(new org.skriptlang.skript.common.function.FunctionReference<>(script, functionName, signature, arguments));
+		sign.calls.add(this);
 
 		Contract contract = sign.getContract();
 		if (contract != null)
 			this.contract = contract;
 
 		return true;
-	}
-
-	// attempt to get the types of the parameters for this function reference
-	private void parseParameters() {
-		if (parameterTypes != null) {
-			return;
-		}
-
-		parameterTypes = new Class<?>[parameters.length];
-		for (int i = 0; i < parameters.length; i++) {
-			Expression<?> parsed = LiteralUtils.defendExpression(parameters[i]);
-			parameterTypes[i] = parsed.getReturnType();
-		}
 	}
 
 	/**
@@ -322,12 +311,12 @@ public class FunctionReference<T> implements Contract, Executable<Event, T[]> {
 				functionName, Arrays.toString(Arrays.stream(parameterTypes).map(Class::getSimpleName).toArray()));
 		}
 
-		Retrieval<Signature<?>> attempt = FunctionRegistry.getRegistry().getSignature(script, functionName, parameterTypes);
-		if (attempt.result() == RetrievalResult.EXACT) {
+		FunctionRegistry.Retrieval<Signature<?>> attempt = FunctionRegistry.getRegistry().getSignature(script, functionName, parameterTypes);
+		if (attempt.result() == FunctionRegistry.RetrievalResult.EXACT) {
 			return attempt.retrieved();
 		}
 
-		if (attempt.result() == RetrievalResult.AMBIGUOUS) {
+		if (attempt.result() == FunctionRegistry.RetrievalResult.AMBIGUOUS) {
 			ambiguousError(attempt.conflictingArgs());
 		}
 
@@ -345,27 +334,39 @@ public class FunctionReference<T> implements Contract, Executable<Event, T[]> {
 				functionName, Arrays.toString(Arrays.stream(parameterTypes).map(Class::getSimpleName).toArray()));
 		}
 
-		Retrieval<Function<?>> attempt = FunctionRegistry.getRegistry().getFunction(script, functionName, parameterTypes);
+		FunctionRegistry.Retrieval<Function<?>> attempt = FunctionRegistry.getRegistry().getFunction(script, functionName, parameterTypes);
 
-		if (attempt.result() == RetrievalResult.EXACT) {
+		if (attempt.result() == FunctionRegistry.RetrievalResult.EXACT) {
 			return attempt.retrieved();
 		}
 
-		if (attempt.result() == RetrievalResult.AMBIGUOUS) {
+		if (attempt.result() == FunctionRegistry.RetrievalResult.AMBIGUOUS) {
 			ambiguousError(attempt.conflictingArgs());
 		}
 
 		return null;
 	}
 
-	public @Nullable Function<? extends T> getFunction() {
+	// attempt to get the types of the parameters for this function reference
+	private void parseParameters() {
+		if (parameterTypes != null) {
+			return;
+		}
+
+		parameterTypes = new Class<?>[parameters.length];
+		for (int i = 0; i < parameters.length; i++) {
+			Expression<?> parsed = LiteralUtils.defendExpression(parameters[i]);
+			parameterTypes[i] = parsed.getReturnType();
+		}
+	}
+
+	@Nullable
+	public Function<? extends T> getFunction() {
 		return function;
 	}
 
-	public String @Nullable [] returnedKeys() {
-		if (function != null)
-			return function.returnedKeys();
-		return null;
+	public @Nullable Signature<? extends T> getSignature() {
+		return signature;
 	}
 
 	public boolean resetReturnValue() {
@@ -374,69 +375,77 @@ public class FunctionReference<T> implements Contract, Executable<Event, T[]> {
 		return false;
 	}
 
-	protected T @Nullable [] execute(Event event) {
+	@SuppressWarnings("unchecked")
+	@Nullable
+	protected T[] execute(Event e) {
 		// If needed, acquire the function reference
 		if (function == null)
-			//noinspection unchecked
 			function = (Function<? extends T>) getRegisteredFunction();
 
 		if (function == null) { // It might be impossible to resolve functions in some cases!
 			Skript.error("Couldn't resolve call for '" + functionName + "'.");
 			return null; // Return nothing and hope it works
 		}
-
+		
 		// Prepare parameter values for calling
 		Object[][] params = new Object[singleListParam ? 1 : parameters.length][];
-		if (singleListParam) { // All parameters to one list
-			params[0] = evaluateSingleListParameter(function.signature().parameters().getFirst(), parameters, event);
+		if (singleListParam && parameters.length > 1) { // All parameters to one list
+			List<Object> l = new ArrayList<>();
+			for (Expression<?> parameter : parameters)
+				l.addAll(Arrays.asList(parameter.getArray(e)));
+			params[0] = l.toArray();
+			
+			// Don't allow mutating across function boundary; same hack is applied to variables
+			for (int i = 0; i < params[0].length; i++) {
+				params[0][i] = Classes.clone(params[0][i]);
+			}
 		} else { // Use parameters in normal way
-			for (int i = 0; i < parameters.length; i++)
-				//noinspection rawtypes,unchecked
-				params[i] = function.signature().parameters().get(i).evaluate((Expression) parameters[i], event);
+			for (int i = 0; i < parameters.length; i++) {
+				Object[] array = parameters[i].getArray(e);
+				params[i] = Arrays.copyOf(array, array.length);
+				// Don't allow mutating across function boundary; same hack is applied to variables
+				for (int j = 0; j < params[i].length; j++) {
+					params[i][j] = Classes.clone(params[i][j]);
+				}
+			}
 		}
-
+		
 		// Execute the function
 		return function.execute(params);
 	}
 
-	private Object[] evaluateSingleListParameter(Parameter<?> parameter, Expression<?>[] arguments, Event event) {
-		if (arguments.length == 0)
-			return null;
-
-		if (arguments.length == 1)
-			//noinspection unchecked,rawtypes
-			return parameter.evaluate((Expression) arguments[0], event);
-
-		if (!parameter.hasModifier(Modifier.KEYED)) {
-			List<Object> list = new ArrayList<>();
-			for (Expression<?> argument : arguments)
-				//noinspection unchecked,rawtypes
-				list.addAll(Arrays.asList(parameter.evaluate((Expression) argument, event)));
-			return list.toArray();
+	@Override
+	@SuppressWarnings("unchecked")
+	@Nullable
+	public T[] execute(Event event, Object... arguments) {
+		if (function == null)
+			function = (Function<? extends T>) getRegisteredFunction();
+		if (function == null) { // It might be impossible to resolve functions in some cases!
+			Skript.error("Couldn't resolve call for '" + functionName + "'.");
+			return null; // Return nothing and hope it works
 		}
+		Object[][] consigned = consign(arguments);
+		try {
+			return function.execute(consigned);
+		} finally {
+			this.resetReturnValue();
+		}
+	}
 
-		List<Object> values = new ArrayList<>();
-		Set<String> keys = new LinkedHashSet<>();
-		int keyIndex = 1;
-		for (Expression<?> argument : arguments) {
-			Object[] valuesArray = argument.getArray(event);
-			String[] keysArray = KeyProviderExpression.areKeysRecommended(argument)
-				? ((KeyProviderExpression<?>) argument).getArrayKeys(event)
-				: null;
-
-			for (int i = 0; i < valuesArray.length; i++) {
-				if (keysArray == null) {
-					while (keys.contains(String.valueOf(keyIndex)))
-						keyIndex++;
-					keys.add(String.valueOf(keyIndex++));
-				} else if (!keys.add(keysArray[i])) {
-					continue;
-				}
-				// Don't allow mutating across function boundary; same hack is applied to variables
-				values.add(Classes.clone(valuesArray[i]));
+	/**
+	 * Wraps each argument in an array (if it isn't one already), since functions
+	 * expect one array of values per parameter.
+	 */
+	static Object[][] consign(Object... arguments) {
+		Object[][] consigned = new Object[arguments.length][];
+		for (int i = 0; i < consigned.length; i++) {
+			if (arguments[i] instanceof Object[] || arguments[i] == null) {
+				consigned[i] = (Object[]) arguments[i];
+			} else {
+				consigned[i] = new Object[]{arguments[i]};
 			}
 		}
-		return KeyedValue.zip(values.toArray(), keys.toArray(new String[0]));
+		return consigned;
 	}
 
 	public boolean isSingle() {
@@ -448,70 +457,40 @@ public class FunctionReference<T> implements Contract, Executable<Event, T[]> {
 		return single;
 	}
 
-	public @Nullable Class<? extends T> getReturnType() {
+	@Nullable
+	public Class<? extends T> getReturnType() {
 		//noinspection unchecked
 		return (Class<? extends T>) contract.getReturnType(parameters);
 	}
 
 	@Override
-	public @Nullable Class<?> getReturnType(Expression<?>... arguments) {
+	@Nullable
+	public Class<?> getReturnType(Expression<?>... arguments) {
 		if (signature == null)
 			throw new SkriptAPIException("Signature of function is null when return type is asked!");
 
-		return signature.returnType();
+		@SuppressWarnings("ConstantConditions")
+		ClassInfo<? extends T> ret = signature.returnType;
+		return ret == null ? null : ret.getC();
 	}
 
 	/**
 	 * The contract is used in preference to the function for determining return type, etc.
-	 *
 	 * @return The contract determining this function's parse-time hints, potentially this reference
 	 */
 	public Contract getContract() {
 		return contract;
 	}
 
-	public String toString(@Nullable Event event, boolean debug) {
+	public String toString(@Nullable Event e, boolean debug) {
 		StringBuilder b = new StringBuilder(functionName + "(");
 		for (int i = 0; i < parameters.length; i++) {
 			if (i != 0)
 				b.append(", ");
-			b.append(parameters[i].toString(event, debug));
+			b.append(parameters[i].toString(e, debug));
 		}
 		b.append(")");
 		return b.toString();
-	}
-
-	@Override
-	public T[] execute(Event event, Object... arguments) {
-		// If needed, acquire the function reference
-		if (function == null)
-			//noinspection unchecked
-			function = (Function<? extends T>) getRegisteredFunction();
-
-		if (function == null) { // It might be impossible to resolve functions in some cases!
-			Skript.error("Couldn't resolve call for '" + functionName + "'.");
-			return null; // Return nothing and hope it works
-		}
-		// We shouldn't trust the caller provided an array of arrays
-		Object[][] consigned = consign(arguments);
-		try {
-			return function.execute(consigned);
-		} finally {
-			this.resetReturnValue();
-		}
-	}
-
-	static Object[][] consign(Object... arguments) {
-		Object[][] consigned = new Object[arguments.length][];
-		for (int i = 0; i < consigned.length; i++) {
-			if (arguments[i] instanceof Object[] || arguments[i] == null) {
-				consigned[i] = (Object[]) arguments[i];
-			} else {
-				consigned[i] = new Object[]{arguments[i]};
-			}
-		}
-		return consigned;
-
 	}
 
 	private void ambiguousError(Class<?>[][] conflictingArgs) {
@@ -532,5 +511,5 @@ public class FunctionReference<T> implements Contract, Executable<Event, T[]> {
 
 		Skript.error(AMBIGUOUS_ERROR, functionName, StringUtils.join(parts, ", ", " and "));
 	}
-
+	
 }

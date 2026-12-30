@@ -1,22 +1,37 @@
+/**
+ *   This file is part of Skript.
+ *
+ *  Skript is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 3 of the License, or
+ *  (at your option) any later version.
+ *
+ *  Skript is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *  GNU General Public License for more details.
+ *
+ *  You should have received a copy of the GNU General Public License
+ *  along with Skript.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ * Copyright Peter Güttinger, SkriptLang team and contributors
+ */
 package ch.njol.skript.lang;
 
 import ch.njol.skript.expressions.base.EventValueExpression;
 import ch.njol.skript.expressions.base.PropertyExpression;
-import org.jetbrains.annotations.Nullable;
+import org.eclipse.jdt.annotation.Nullable;
+import org.jetbrains.annotations.ApiStatus;
 import org.skriptlang.skript.registration.SyntaxInfo;
 import org.skriptlang.skript.util.Priority;
 
 /**
  * Used to define in which order to parse expressions.
- * @deprecated This has been replaced by {@link Priority}.
- * See the documentation of each element to determine their replacements.
  */
-@Deprecated(since = "2.14", forRemoval = true)
 public enum ExpressionType {
 
 	/**
 	 * Expressions that only match simple text, e.g. "[the] player"
-	 * @deprecated Use {@link SyntaxInfo#SIMPLE}.
 	 */
 	SIMPLE(SyntaxInfo.SIMPLE),
 
@@ -24,7 +39,6 @@ public enum ExpressionType {
 	 * Expressions that are related to the Event that are typically simple.
 	 * 
 	 * @see EventValueExpression
-	 * @deprecated Use {@link EventValueExpression#DEFAULT_PRIORITY}.
 	 */
 	EVENT(EventValueExpression.DEFAULT_PRIORITY),
 
@@ -32,7 +46,6 @@ public enum ExpressionType {
 	 * Expressions that contain other expressions, e.g. "[the] distance between %location% and %location%"
 	 * 
 	 * @see #PROPERTY
-	 * @deprecated Use {@link SyntaxInfo#COMBINED}.
 	 */
 	COMBINED(SyntaxInfo.COMBINED),
 
@@ -40,18 +53,18 @@ public enum ExpressionType {
 	 * Property expressions, e.g. "[the] data value[s] of %items%"/"%items%'[s] data value[s]"
 	 * 
 	 * @see PropertyExpression
-	 * @deprecated Use {@link PropertyExpression#DEFAULT_PRIORITY}.
 	 */
 	PROPERTY(PropertyExpression.DEFAULT_PRIORITY),
 
 	/**
 	 * Expressions whose pattern matches (almost) everything. Typically when using regex. Example: "[the] [loop-]<.+>"
-	 * @deprecated Use {@link SyntaxInfo#PATTERN_MATCHES_EVERYTHING}.
 	 */
 	PATTERN_MATCHES_EVERYTHING(SyntaxInfo.PATTERN_MATCHES_EVERYTHING);
 
+	@ApiStatus.Experimental
 	private final Priority priority;
 
+	@ApiStatus.Experimental
 	ExpressionType(Priority priority) {
 		this.priority = priority;
 	}
@@ -59,10 +72,12 @@ public enum ExpressionType {
 	/**
 	 * @return The Priority equivalent of this ExpressionType.
 	 */
+	@ApiStatus.Experimental
 	public Priority priority() {
 		return priority;
 	}
 
+	@ApiStatus.Experimental
 	public static @Nullable ExpressionType fromModern(Priority priority) {
 		if (priority == SyntaxInfo.SIMPLE)
 			return ExpressionType.SIMPLE;
@@ -76,5 +91,4 @@ public enum ExpressionType {
 			return ExpressionType.PATTERN_MATCHES_EVERYTHING;
 		return null;
 	}
-
 }

@@ -1,16 +1,9 @@
 package ch.njol.skript;
 
-import ch.njol.skript.aliases.Aliases;
-import ch.njol.skript.bukkitutil.BurgerHelper;
 import ch.njol.skript.classes.ClassInfo;
 import ch.njol.skript.classes.data.*;
-import ch.njol.skript.doc.Documentation;
-import ch.njol.skript.events.EvtSkript;
-import ch.njol.skript.expressions.arithmetic.ExprArithmetic;
-import ch.njol.skript.hooks.Hook;
+import ch.njol.skript.expressions.ExprSets;
 import ch.njol.skript.lang.*;
-import ch.njol.skript.lang.Condition.ConditionType;
-import ch.njol.skript.lang.Effect;
 import ch.njol.skript.lang.util.SimpleExpression;
 import ch.njol.skript.localization.Language;
 import ch.njol.skript.localization.Message;
@@ -19,61 +12,31 @@ import ch.njol.skript.log.*;
 import ch.njol.skript.registrations.Classes;
 import ch.njol.skript.registrations.EventValues;
 import ch.njol.skript.registrations.Feature;
-import ch.njol.skript.skcommand.SkriptCommand;
-import ch.njol.skript.test.runner.EffObjectives;
-import ch.njol.skript.test.runner.SkriptAsyncJUnitTest;
-import ch.njol.skript.test.runner.SkriptJUnitTest;
-import ch.njol.skript.test.runner.SkriptTestEvent;
-import ch.njol.skript.test.runner.TestMode;
-import ch.njol.skript.test.runner.TestTracker;
-import ch.njol.skript.test.runner.*;
-import ch.njol.skript.timings.SkriptTimings;
 import ch.njol.skript.update.ReleaseManifest;
 import ch.njol.skript.update.ReleaseStatus;
-import ch.njol.skript.update.UpdateManifest;
 import ch.njol.skript.util.*;
 import ch.njol.skript.util.Date;
-import ch.njol.skript.util.chat.ChatMessages;
 import ch.njol.skript.variables.Variables;
 import ch.njol.util.Closeable;
 import ch.njol.util.Kleenean;
 import ch.njol.util.StringUtils;
 import ch.njol.util.coll.iterator.CheckedIterator;
 import ch.njol.util.coll.iterator.EnumerationIterable;
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
-import org.bstats.bukkit.Metrics;
-import org.bukkit.*;
-import org.bukkit.command.CommandSender;
-import org.bukkit.command.PluginCommand;
-import org.bukkit.entity.Player;
+import org.bukkit.Bukkit;
 import org.bukkit.event.Event;
-import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
-import org.bukkit.event.player.PlayerJoinEvent;
-import org.bukkit.event.server.PluginDisableEvent;
-import org.bukkit.event.server.ServerLoadEvent;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.PluginDescriptionFile;
+import org.bukkit.plugin.PluginManager;
 import org.bukkit.plugin.java.JavaPlugin;
+import org.bukkit.util.LoggerUtils;
+import org.eclipse.jdt.annotation.Nullable;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.UnknownNullability;
 import org.jetbrains.annotations.Unmodifiable;
-import org.junit.After;
-import org.junit.runner.JUnitCore;
-import org.junit.runner.Result;
-import org.junit.runner.notification.Failure;
-import org.skriptlang.skript.addon.AddonModule;
-import org.skriptlang.skript.bukkit.BukkitModule;
-import org.skriptlang.skript.bukkit.SkriptMetrics;
-import org.skriptlang.skript.bukkit.command.elements.effects.EffCommand;
 import org.skriptlang.skript.bukkit.lang.eventvalue.EventValueRegistry;
-import org.skriptlang.skript.bukkit.log.runtime.BukkitRuntimeErrorConsumer;
 import org.skriptlang.skript.bukkit.registration.BukkitSyntaxInfos;
-import org.skriptlang.skript.bukkit.text.TextComponentParser;
-import org.skriptlang.skript.common.CommonModule;
 import org.skriptlang.skript.docs.Origin;
 import org.skriptlang.skript.lang.comparator.Comparator;
 import org.skriptlang.skript.lang.comparator.Comparators;
@@ -81,45 +44,29 @@ import org.skriptlang.skript.lang.converter.Converter;
 import org.skriptlang.skript.lang.converter.Converters;
 import org.skriptlang.skript.lang.entry.EntryValidator;
 import org.skriptlang.skript.lang.experiment.ExperimentRegistry;
-import org.skriptlang.skript.lang.properties.Property;
-import org.skriptlang.skript.lang.properties.PropertyRegistry;
 import org.skriptlang.skript.lang.script.Script;
 import org.skriptlang.skript.lang.structure.Structure;
 import org.skriptlang.skript.lang.structure.StructureInfo;
-import org.skriptlang.skript.log.runtime.ErrorSource;
-import org.skriptlang.skript.log.runtime.RuntimeErrorManager;
-import org.skriptlang.skript.log.runtime.RuntimeErrorProducer;
-import org.skriptlang.skript.registration.DefaultSyntaxInfos;
 import org.skriptlang.skript.registration.SyntaxInfo;
 import org.skriptlang.skript.registration.SyntaxRegistry;
-import org.skriptlang.skript.registration.SyntaxRegistry.Key;
-import org.skriptlang.skript.util.ClassLoader;
-import org.skriptlang.skript.util.Priority;
 
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.lang.Thread.UncaughtExceptionHandler;
-import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
-import java.lang.reflect.Modifier;
+import java.net.URISyntaxException;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.nio.file.StandardOpenOption;
 import java.util.*;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.atomic.AtomicLong;
-import java.util.jar.JarEntry;
-import java.util.jar.JarFile;
-import java.util.logging.Filter;
+import java.util.Map.Entry;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.logging.Level;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipException;
 import java.util.zip.ZipFile;
@@ -158,11 +105,13 @@ public final class Skript extends JavaPlugin implements Listener {
 	@Nullable
 	private static Skript instance = null;
 
-	private static org.skriptlang.skript.@UnknownNullability Skript skript = null;
+	static org.skriptlang.skript.@UnknownNullability Skript skript = null;
 	private static org.skriptlang.skript.@UnknownNullability Skript unmodifiableSkript = null;
 
 	private static boolean disabled = false;
 	private static boolean partDisabled = false;
+	private static boolean starting = true;
+	private static boolean unsafeClosed = false;
 
 	public static Skript getInstance() {
 		if (instance == null)
@@ -170,9 +119,23 @@ public final class Skript extends JavaPlugin implements Listener {
 		return instance;
 	}
 
-	/**
-	 * @return The modern Skript instance to be used for addon registration.
-	 */
+	@ApiStatus.Internal
+	public static org.skriptlang.skript.Skript UNSAFE_instance() {
+		if (skript == null) {
+			throw new SkriptAPIException("Skript is still initializing");
+		}
+		if (unsafeClosed) {
+			throw new SkriptAPIException("You cannot access unsafe Skript");
+		}
+		return skript;
+	}
+
+	@ApiStatus.Internal
+	public static void closeUnsafeSkript() {
+		unsafeClosed = true;
+	}
+
+	@ApiStatus.Experimental
 	public static org.skriptlang.skript.Skript instance() {
 		if (unmodifiableSkript == null) {
 			throw new SkriptAPIException("Skript is still initializing");
@@ -192,25 +155,24 @@ public final class Skript extends JavaPlugin implements Listener {
 		instance = this;
 	}
 
+	private static Runnable registration;
+	private static final List<Runnable> finishedLoadingCallbacks = new CopyOnWriteArrayList<>();
+
 	private static Version minecraftVersion = new Version(666), UNKNOWN_VERSION = new Version(666);
-	private static ServerPlatform serverPlatform = ServerPlatform.BUKKIT_UNKNOWN; // Start with unknown... onLoad changes this
+	private static ServerPlatform serverPlatform = getServerPlatform(); // Start with unknown... onLoad changes this
+
+	@Nullable
+	private static Version version = null;
+	@Deprecated(forRemoval = true) // TODO this field will be replaced by a proper registry later
+	private static @UnknownNullability ExperimentRegistry experimentRegistry;
 
 	/**
 	 * Check minecraft version and assign it to minecraftVersion field
 	 * This method is created to update MC version before onEnable method
 	 */
 	public static void updateMinecraftVersion() {
-		String bukkitV = Bukkit.getBukkitVersion();
-		Matcher m = Pattern.compile("\\d+\\.\\d+(\\.\\d+)?").matcher(bukkitV);
-		if (!m.find()) {
-			minecraftVersion = new Version(666, 0, 0);
-		} else {
-			minecraftVersion = new Version("" + m.group());
-		}
+		minecraftVersion = new Version(Bukkit.getVersion());
 	}
-
-	@Nullable
-	private static Version version = null;
 
 	public static Version getVersion() {
 		final Version v = version;
@@ -226,19 +188,10 @@ public final class Skript extends JavaPlugin implements Listener {
 		m_no_scripts = new Message("skript.no scripts");
 	private static final PluralizingArgsMessage m_scripts_loaded = new PluralizingArgsMessage("skript.scripts loaded");
 
-	private static final Message WARNING_MESSAGE = new Message("skript.warning message");
-	private static final Message RESTART_MESSAGE = new Message("skript.restart message");
-
-	public static String getWarningMessage() {
-		return WARNING_MESSAGE.getValueOrDefault("It appears that /reload or another plugin reloaded Skript. This is not supported behaviour and may cause issues.");
-	}
-
-	public static String getRestartMessage() {
-		return RESTART_MESSAGE.getValueOrDefault("Please consider restarting the server instead.");
-	}
-
 	public static ServerPlatform getServerPlatform() {
-		if (classExists("net.glowstone.GlowServer")) {
+		if (classExists("net.minestom.server.MinecraftServer")) {
+			return ServerPlatform.MINESTOM;
+		} else if (classExists("net.glowstone.GlowServer")) {
 			return ServerPlatform.BUKKIT_GLOWSTONE; // Glowstone has timings too, so must check for it first
 		} else if (classExists("co.aikar.timings.Timings")) {
 			return ServerPlatform.BUKKIT_PAPER; // Could be Sponge, but it doesn't work at all at the moment
@@ -253,88 +206,14 @@ public final class Skript extends JavaPlugin implements Listener {
 	}
 
 	/**
-	 * Checks if server software and Minecraft version are supported.
-	 * Prints errors or warnings to console if something is wrong.
-	 * @return Whether Skript can continue loading at all.
+	 * Returns true if the underlying installed Java/JVM is 32-bit, false otherwise.
+	 * Note that this depends on a internal system property and these can always be overridden by user using -D JVM options,
+	 * more specifically, this method will return false on non OracleJDK/OpenJDK based JVMs, that don't include bit information in java.vm.name system property.
+	 * @return Whether the installed Java/JVM is 32-bit or not.
 	 */
-	private static boolean checkServerPlatform() {
-		String bukkitV = Bukkit.getBukkitVersion();
-		Matcher m = Pattern.compile("\\d+\\.\\d+(\\.\\d+)?").matcher(bukkitV);
-		if (!m.find()) {
-			Skript.error("The Bukkit version '" + bukkitV + "' does not contain a version number which is required for Skript to enable or disable certain features. " +
-					"Skript will still work, but you might get random errors if you use features that are not available in your version of Bukkit.");
-			minecraftVersion = new Version(666, 0, 0);
-		} else {
-			minecraftVersion = new Version("" + m.group());
-		}
-		Skript.debug("Loading for Minecraft " + minecraftVersion);
-
-		// Check that MC version is supported
-		if (!isRunningMinecraft(1, 9)) {
-			// Prevent loading when not running at least Minecraft 1.9
-			Skript.error("This version of Skript does not work with Minecraft " + minecraftVersion + " and requires Minecraft 1.9.4+");
-			Skript.error("You probably want Skript 2.2 or 2.1 (Google to find where to get them)");
-			Skript.error("Note that those versions are, of course, completely unsupported!");
-			return false;
-		}
-
-		// Check that current server platform is somewhat supported
-		serverPlatform = getServerPlatform();
-		Skript.debug("Server platform: " + serverPlatform);
-		if (!serverPlatform.works) {
-			Skript.error("It seems that this server platform (" + serverPlatform.name + ") does not work with Skript.");
-			if (SkriptConfig.allowUnsafePlatforms.value()) {
-				Skript.error("However, you have chosen to ignore this. Skript will probably still not work.");
-			} else {
-				Skript.error("To prevent potentially unsafe behaviour, Skript has been disabled.");
-				Skript.error("You may re-enable it by adding a configuration option 'allow unsafe platforms: true'");
-				Skript.error("Note that it is unlikely that Skript works correctly even if you do so.");
-				Skript.error("A better idea would be to install Paper or Spigot in place of your current server.");
-				return false;
-			}
-		} else if (!serverPlatform.supported) {
-			Skript.warning("This server platform (" + serverPlatform.name + ") is not supported by Skript.");
-			Skript.warning("It will still probably work, but if it does not, you are on your own.");
-			Skript.warning("Skript officially supports Paper and Spigot.");
-		}
-
-		// If nothing got triggered, everything is probably ok
-		return true;
-	}
-
-	private static final Set<Class<? extends Hook<?>>> disabledHookRegistrations = new HashSet<>();
-	private static boolean finishedLoadingHooks = false;
-
-	/**
-	 * Checks whether a hook has been enabled.
-	 * @param hook The hook to check.
-	 * @return Whether the hook is enabled.
-	 * @see #disableHookRegistration(Class[])
-	 */
-	public static boolean isHookEnabled(Class<? extends Hook<?>> hook) {
-		return !disabledHookRegistrations.contains(hook);
-	}
-
-	/**
-	 * @return whether hooks have been loaded,
-	 * and if {@link #disableHookRegistration(Class[])} won't error because of this.
-	 */
-	public static boolean isFinishedLoadingHooks() {
-		return finishedLoadingHooks;
-	}
-
-	/**
-	 * Disables the registration for the given hook classes. If Skript has been enabled, this method
-	 * will throw an API exception. It should be used in something like {@link JavaPlugin#onLoad()}.
-	 * @param hooks The hooks to disable the registration of.
-	 * @see #isHookEnabled(Class)
-	 */
-	@SafeVarargs
-	public static void disableHookRegistration(Class<? extends Hook<?>>... hooks) {
-		if (finishedLoadingHooks) { // Hooks have been registered if Skript is enabled
-			throw new SkriptAPIException("Disabling hooks is not possible after Skript has been enabled!");
-		}
-		Collections.addAll(disabledHookRegistrations, hooks);
+	private static boolean using32BitJava() {
+		// Property returned should either be "Java HotSpot(TM) 32-Bit Server VM" or "OpenJDK 32-Bit Server VM" if 32-bit and using OracleJDK/OpenJDK
+		return System.getProperty("java.vm.name").contains("32");
 	}
 
 	/**
@@ -344,14 +223,15 @@ public final class Skript extends JavaPlugin implements Listener {
 	private File scriptsFolder;
 
 	/**
-	 * @return The manager for experimental, optional features.
-	 * @deprecated {@link ExperimentRegistry} is now a regular registry, and should be accessed as such.
-	 * See {@link org.skriptlang.skript.addon.SkriptAddon#registry(Class)}.
+	 * The folder containing all addons.
 	 */
-	@Deprecated(since = "2.17", forRemoval = true)
+	private File addonsFolder;
+
+	/**
+	 * @return The manager for experimental, optional features.
+	 */
 	public static ExperimentRegistry experiments() {
-		// intentionally returning the modifiable view
-		return skript.registry(ExperimentRegistry.class);
+		return experimentRegistry;
 	}
 
 	/**
@@ -364,15 +244,36 @@ public final class Skript extends JavaPlugin implements Listener {
 		return scriptsFolder;
 	}
 
-
-	// ================ RUNTIME ERRORS ================
-	public static RuntimeErrorManager getRuntimeErrorManager() {
-		return RuntimeErrorManager.getInstance();
+	/**
+	 * @return The folder containing all Scripts.
+	 */
+	public @NotNull File getAddonsFolder() {
+		if (!addonsFolder.isDirectory())
+			//noinspection ResultOfMethodCallIgnored
+			addonsFolder.mkdirs();
+		return addonsFolder;
 	}
-	// =================================================
+
+	private Collection<String> getResourceEntries() throws IOException {
+		URL url = getClass().getResource("/config.sk");
+		if (url == null)
+			return Collections.emptyList();
+		Path root;
+		try {
+			root = Paths.get(url.toURI()).getParent();
+		} catch (URISyntaxException | IllegalArgumentException e) {
+			return Collections.emptyList();
+		}
+		try (Stream<Path> paths = Files.walk(root)) {
+			return paths.filter(Files::isRegularFile)
+				.map(path -> root.relativize(path).toString().replace(File.separatorChar, '/'))
+				.collect(Collectors.toList());
+		}
+	}
 
 	@Override
 	public void onEnable() {
+		updateMinecraftVersion();
 		Bukkit.getPluginManager().registerEvents(this, this);
 		if (disabled) {
 			Skript.error(m_invalid_reload.toString());
@@ -396,11 +297,11 @@ public final class Skript extends JavaPlugin implements Listener {
 			getDataFolder().mkdirs();
 
 		scriptsFolder = new File(getDataFolder(), SCRIPTSFOLDER);
+		addonsFolder = new File(getDataFolder(), ADDONSFOLDER);
 		File config = new File(getDataFolder(), "config.sk");
 		File features = new File(getDataFolder(), "features.sk");
 		File lang = new File(getDataFolder(), "lang");
-		File aliasesFolder = new File(getDataFolder(), "aliases");
-		if (!scriptsFolder.isDirectory() || !config.exists() || !features.exists() || !lang.exists() || !aliasesFolder.exists()) {
+		if (!scriptsFolder.isDirectory() || !config.exists() || !features.exists() || !lang.exists()) {
 			ZipFile f = null;
 			try {
 				boolean populateExamples = false;
@@ -417,40 +318,44 @@ public final class Skript extends JavaPlugin implements Listener {
 					populateLanguageFiles = true;
 				}
 
-				if (!aliasesFolder.isDirectory()) {
-					if (!aliasesFolder.mkdirs())
-						throw new IOException("Could not create the directory " + aliasesFolder);
+				File source = getFile();
+				Collection<String> entries;
+				if (source != null && source.isFile()) {
+					f = new ZipFile(source);
+					entries = new ArrayList<>();
+					for (ZipEntry e : new EnumerationIterable<ZipEntry>(f.entries())) {
+						if (!e.isDirectory())
+							entries.add(e.getName());
+					}
+				} else {
+					entries = getResourceEntries();
 				}
-
-				f = new ZipFile(getFile());
-				for (ZipEntry e : new EnumerationIterable<ZipEntry>(f.entries())) {
-					if (e.isDirectory())
-						continue;
+				for (String entry : entries) {
 					File saveTo = null;
-					if (populateExamples && e.getName().startsWith(SCRIPTSFOLDER + "/")) {
-						String fileName = e.getName().substring(e.getName().indexOf("/") + 1);
+					if (populateExamples && entry.startsWith(SCRIPTSFOLDER + "/")) {
+						String fileName = entry.substring(entry.indexOf("/") + 1);
 						// All example scripts must be disabled for jar security.
 						if (!fileName.startsWith(ScriptLoader.DISABLED_SCRIPT_PREFIX))
 							fileName = ScriptLoader.DISABLED_SCRIPT_PREFIX + fileName;
 						saveTo = new File(scriptsFolder, fileName);
 					} else if (populateLanguageFiles
-							&& e.getName().startsWith("lang/")
-							&& !e.getName().endsWith("default.lang")) {
-						String fileName = e.getName().substring(e.getName().lastIndexOf("/") + 1);
+							&& entry.startsWith("lang/")
+							&& !entry.endsWith("default.lang")) {
+						String fileName = entry.substring(entry.lastIndexOf("/") + 1);
 						saveTo = new File(lang, fileName);
-					} else if (e.getName().equals("config.sk")) {
+					} else if (entry.equals("config.sk")) {
 						if (!config.exists())
 							saveTo = config;
-//					} else if (e.getName().startsWith("aliases-") && e.getName().endsWith(".sk") && !e.getName().contains("/")) {
-//						File af = new File(getDataFolder(), e.getName());
+//					} else if (entry.startsWith("aliases-") && entry.endsWith(".sk") && !entry.contains("/")) {
+//						File af = new File(getDataFolder(), entry);
 //						if (!af.exists())
 //							saveTo = af;
-					} else if (e.getName().startsWith("features.sk")) {
+					} else if (entry.startsWith("features.sk")) {
 						if (!features.exists())
 							saveTo = features;
 					}
 					if (saveTo != null) {
-						InputStream in = f.getInputStream(e);
+						InputStream in = f != null ? f.getInputStream(f.getEntry(entry)) : getResource(entry);
 						try {
 							assert in != null;
 							FileUtils.save(in, saveTo);
@@ -475,524 +380,174 @@ public final class Skript extends JavaPlugin implements Listener {
 		skript = org.skriptlang.skript.Skript.of(getClass(), getName());
 		unmodifiableSkript = new ModernSkriptBridge.SpecialUnmodifiableSkript(skript);
 		skript.localizer().setSourceDirectories("lang",
-				getDataFolder().getAbsolutePath() + File.separatorChar + "lang");
+			getDataFolder().getAbsolutePath() + "lang");
 		// initialize the old Skript SkriptAddon instance
 		getAddonInstance();
 
-		skript.storeRegistry(ExperimentRegistry.class, new ExperimentRegistry(skript));
-		Feature.registerAll(skript, skript.registry(ExperimentRegistry.class));
+		experimentRegistry = new ExperimentRegistry(this);
+		Feature.registerAll(getAddonInstance(), experimentRegistry);
 
-		skript.storeRegistry(PropertyRegistry.class, new PropertyRegistry(skript));
-		Property.registerDefaultProperties();
+		// Load classes which are always safe to use
+		new JavaClasses(); // These may be needed in configuration
 
-		EventValueRegistry eventValueRegistry = EventValueRegistry.empty(skript);
+		EventValueRegistry eventValueRegistry = EventValueRegistry.empty(this);
 		skript.storeRegistry(EventValueRegistry.class, eventValueRegistry);
 		//noinspection removal
 		EventValues.setEventValueRegistry(eventValueRegistry);
 
-		// TODO this upcoming portion is a bad circular dependency
-		// some modules depend on the config
-		// the config depends on some modules (for the types they register)
+		// And then not-so-safe classes
+		Throwable classLoadError = null;
+		try {
+			new SkriptClasses();
+		} catch (Throwable e) {
+			classLoadError = e;
+		}
 
-		// load classes
-		new JavaClasses();
-		new SkriptClasses();
-		new BukkitClasses();
-
-		// load the config
+		// Config must be loaded after Java and Skript classes are parseable
+		// ... but also before platform check, because there is a config option to ignore some errors
 		SkriptConfig.load();
 
-		// Check server software, Minecraft version, etc.
-		if (!checkServerPlatform()) {
-			disabled = true; // Nothing was loaded, nothing needs to be unloaded
-			setEnabled(false); // Cannot continue; user got errors in console to tell what happened
-			return;
-		}
 
-		// Warn about pausing
-		if (Skript.methodExists(Server.class, "getPauseWhenEmptyTime")) {
-			int pauseThreshold = getServer().getPauseWhenEmptyTime();
-			if (pauseThreshold > -1) {
-				Skript.warning("Minecraft server pausing is enabled!");
-				Skript.warning("Scripts that interact with the world or entities may not work as intended when the server is paused and may crash your server.");
-				Skript.warning("Consider setting 'pause-when-empty-seconds' to -1 in server.properties to make sure you don't encounter any issues.");
-			}
-		}
-
-		// Register the runtime error refresh after loading, so we can do the first instantiation manually.
-		SkriptConfig.eventRegistry().register(SkriptConfig.ReloadEvent.class, RuntimeErrorManager::refresh);
-		// init runtime error manager and add bukkit consumer.
-		RuntimeErrorManager.refresh();
-		getRuntimeErrorManager().addConsumer(new BukkitRuntimeErrorConsumer());
-
-		// Now override the verbosity if test mode is enabled
-		if (TestMode.VERBOSITY != null)
-			SkriptLogger.setVerbosity(Verbosity.valueOf(TestMode.VERBOSITY));
-
-		// Use the updater, now that it has been configured to (not) do stuff
-		if (updater != null) {
-			CommandSender console = Bukkit.getConsoleSender();
-			assert updater != null;
-			updater.updateCheck(console);
-		}
-
-		PluginCommand skriptCommand = getCommand("skript");
-		assert skriptCommand != null; // It is defined, unless the build is corrupted or something like that
-		SkriptCommand commandHandler = new SkriptCommand();
-		skriptCommand.setExecutor(commandHandler);
-		skriptCommand.setTabCompleter(commandHandler);
-
-		final AddonModule legacyModule = new AddonModule() {
-
-			@Override
-			public void init(org.skriptlang.skript.addon.SkriptAddon addon) {
-				new DefaultComparators();
-				new DefaultConverters();
-
-				// legacy listeners
-				//noinspection removal
-				ChatMessages.registerListeners();
-			}
-
-			@Override
-			public void load(org.skriptlang.skript.addon.SkriptAddon addon) {
-				try {
-					//noinspection removal
-					getAddonInstance().loadClasses("ch.njol.skript",
-						"conditions", "effects", "events", "expressions", "entity", "literals", "sections", "structures");
-				} catch (IOException e) {
-					throw new RuntimeException(e);
-				}
-				BukkitEventValues.register(eventValueRegistry);
-				new DefaultFunctions();
-				new DefaultOperations();
-			}
-
-			@Override
-			public String name() {
-				return "legacy";
-			}
-
-		};
-
-		try {
-			skript.loadModules(legacyModule, new CommonModule(), new BukkitModule());
-		} catch (final Exception e) {
-			exception(e, "Failed to load one of Skript's modules: " + e.getLocalizedMessage());
+		// If loading can continue (platform ok), check for potentially thrown error
+		if (classLoadError != null) {
+			exception(classLoadError);
 			setEnabled(false);
 			return;
 		}
 
-		Aliases.load();
+		new DefaultComparators();
+		new DefaultConverters();
+		new DefaultFunctions();
+		new DefaultOperations();
+
+		try {
+			//Class.forName("ch.njol.skript.expressions.ExprEntities");
+			new ExprSets(); // higher priority than other similarly syntaxed expressions
+			getAddonInstance().loadClasses("ch.njol.skript", "elements", "conditions",
+				"effects", "events", "expressions", "entity", "literals", "sections", "structures");
+
+			registration.run();
+		} catch (final Exception e) {
+			exception(e, "Could not load required .class files: " + e.getLocalizedMessage());
+			setEnabled(false);
+			return;
+		}
 
 		if (logNormal())
-			info(" " + Language.get("skript.copyright"));
+			info("Skript " + Language.get("skript.copyright"));
 
-		final long tick = testing() ? Bukkit.getWorlds().get(0).getFullTime() : 0;
-		Bukkit.getScheduler().scheduleSyncDelayedTask(this, new Runnable() {
-			@SuppressWarnings("synthetic-access")
+		PluginManager pluginManager = Bukkit.getPluginManager();
+
+		for (File addonFile : getAddonsFolder().listFiles()) {
+			if (!addonFile.isFile() || !addonFile.getName().endsWith(".jar") || addonFile.equals(getFile()))
+				continue;
+
+			JavaPlugin plugin = pluginManager.loadPlugin(addonFile);
+			plugin.setEnabled(true);
+			plugin.onEnable();
+		}
+
+		stopAcceptingRegistrations();
+		//Documentation.generate(); // TODO move to test classes?
+
+		// Variable loading
+		if (logNormal())
+			info("Loading variables...");
+		long vls = System.currentTimeMillis();
+
+		LogHandler h = SkriptLogger.startLogHandler(new ErrorDescLogHandler() {
 			@Override
-			public void run() {
-				assert Bukkit.getWorlds().get(0).getFullTime() == tick;
-
-				// Load hooks from Skript jar
-				try {
-					try (JarFile jar = new JarFile(getFile())) {
-						for (JarEntry e : new EnumerationIterable<>(jar.entries())) {
-							if (e.getName().startsWith("ch/njol/skript/hooks/") && e.getName().endsWith("Hook.class") && StringUtils.count("" + e.getName(), '/') <= 5) {
-								final String c = e.getName().replace('/', '.').substring(0, e.getName().length() - ".class".length());
-								try {
-									Class<?> hook = Class.forName(c, true, getClassLoader());
-									if (Hook.class.isAssignableFrom(hook) && !Modifier.isAbstract(hook.getModifiers()) && isHookEnabled((Class<? extends Hook<?>>) hook)) {
-										hook.getDeclaredConstructor().setAccessible(true);
-										hook.getDeclaredConstructor().newInstance();
-									}
-								} catch (ClassNotFoundException ex) {
-									Skript.exception(ex, "Cannot load class " + c);
-								} catch (ExceptionInInitializerError err) {
-									Skript.exception(err.getCause(), "Class " + c + " generated an exception while loading");
-								} catch (Exception ex) {
-									Skript.exception(ex, "Exception initializing hook: " + c);
-								}
-							}
-						}
-					}
-				} catch (IOException e) {
-					error("Error while loading plugin hooks" + (e.getLocalizedMessage() == null ? "" : ": " + e.getLocalizedMessage()));
-					Skript.exception(e);
+			public LogResult log(final LogEntry entry) {
+				super.log(entry);
+				if (entry.level.intValue() >= Level.SEVERE.intValue()) {
+					logEx(entry.message); // no [Skript] prefix
+					return LogResult.DO_NOT_LOG;
+				} else {
+					return LogResult.LOG;
 				}
-				finishedLoadingHooks = true;
+			}
 
-				if (TestMode.ENABLED) {
-					info("Preparing Skript for testing...");
-					tainted = true;
-					try {
-						getAddonInstance().loadClasses("ch.njol.skript.test.runner");
-						if (TestMode.JUNIT)
-							getAddonInstance().loadClasses("org.skriptlang.skript.test.junit.registration");
-					} catch (IOException e) {
-						Skript.exception("Failed to load testing environment.");
-						Bukkit.getServer().shutdown();
-					}
-				}
+			@Override
+			protected void beforeErrors() {
+				logEx();
+				logEx("===!!!=== Skript variable load error ===!!!===");
+				logEx("Unable to load (all) variables:");
+			}
 
-				stopAcceptingRegistrations();
-
-				Documentation.generate(); // TODO move to test classes?
-
-				// Variable loading
-				if (logNormal())
-					info("Loading variables...");
-				long vls = System.currentTimeMillis();
-
-				LogHandler h = SkriptLogger.startLogHandler(new ErrorDescLogHandler() {
-					@Override
-					public LogResult log(final LogEntry entry) {
-						super.log(entry);
-						if (entry.level.intValue() >= Level.SEVERE.intValue()) {
-							logEx(entry.message); // no [Skript] prefix
-							return LogResult.DO_NOT_LOG;
-						} else {
-							return LogResult.LOG;
-						}
-					}
-
-					@Override
-					protected void beforeErrors() {
-						logEx();
-						logEx("===!!!=== Skript variable load error ===!!!===");
-						logEx("Unable to load (all) variables:");
-					}
-
-					@Override
-					protected void afterErrors() {
-						logEx();
-						logEx("Skript will work properly, but old variables might not be available at all and new ones may or may not be saved until Skript is able to create a backup of the old file and/or is able to connect to the database (which requires a restart of Skript)!");
-						logEx();
-					}
-				});
-
-				try (CountingLogHandler c = new CountingLogHandler(SkriptLogger.SEVERE).start()) {
-					if (!Variables.load())
-						if (c.getCount() == 0)
-							error("(no information available)");
-				} finally {
-					h.stop();
-				}
-
-				long vld = System.currentTimeMillis() - vls;
-				if (logNormal())
-					info("Loaded " + Variables.numVariables() + " variables in " + ((vld / 100) / 10.) + " seconds");
-
-				// Skript initialization done
-				debug("Early init done");
-
-				if (TestMode.ENABLED) {
-					if (TestMode.DEV_MODE) {
-						runTests(); // Dev mode doesn't need a delay
-					} else {
-						// delay + chunk loading necessary to allow world to fully generate and start ticking before tests run.
-						World world = Bukkit.getWorlds().get(0);
-						world.setSpawnLocation(0, 0, 0);
-						Bukkit.getScheduler().scheduleSyncDelayedTask(Skript.getInstance(), () -> {
-							world.addPluginChunkTicket(0, 0, Skript.getInstance());
-							world.addPluginChunkTicket(100, 100, Skript.getInstance());
-							Bukkit.getScheduler().scheduleSyncDelayedTask(Skript.getInstance(), () -> runTests(), 100);
-						}, 5);
-					}
-				}
-
-				Skript.metrics = new Metrics(Skript.getInstance(), 722); // 722 is our bStats plugin ID
-				SkriptMetrics.setupMetrics(Skript.metrics);
-
-				/*
-				 * Start loading scripts
-				 */
-				Date start = new Date();
-				CountingLogHandler logHandler = new CountingLogHandler(Level.SEVERE);
-
-				File scriptsFolder = getScriptsFolder();
-				ScriptLoader.updateDisabledScripts(scriptsFolder.toPath());
-				ScriptLoader.loadScripts(scriptsFolder, logHandler)
-					.thenAccept(scriptInfo -> {
-						try {
-							if (logHandler.getCount() == 0)
-								Skript.info(m_no_errors.toString());
-							if (scriptInfo.files == 0)
-								Skript.warning(m_no_scripts.toString());
-							if (Skript.logNormal() && scriptInfo.files > 0)
-								Skript.info(m_scripts_loaded.toString(
-									scriptInfo.files,
-									scriptInfo.structures,
-									start.difference(new Date())
-								));
-
-							Skript.info(m_finished_loading.toString());
-
-							// EvtSkript.onSkriptStart should be called on main server thread
-							if (!ScriptLoader.isAsync()) {
-								EvtSkript.onSkriptStart();
-
-								// Suppresses the "can't keep up" warning after loading all scripts
-								// Only for non-asynchronous loading
-								Filter filter = record -> {
-									if (record == null)
-										return false;
-									return record.getMessage() == null
-										|| !record.getMessage().toLowerCase(Locale.ENGLISH).startsWith("can't keep up!");
-								};
-								BukkitLoggerFilter.addFilter(filter);
-								Bukkit.getScheduler().scheduleSyncDelayedTask(
-									Skript.this,
-									() -> BukkitLoggerFilter.removeFilter(filter),
-									1);
-							} else {
-								Bukkit.getScheduler().scheduleSyncDelayedTask(Skript.this,
-									EvtSkript::onSkriptStart);
-							}
-						} catch (Exception e) {
-							// Something went wrong, we need to make sure the exception is printed
-							throw Skript.exception(e);
-						}
-					});
-
+			@Override
+			protected void afterErrors() {
+				logEx();
+				logEx("Skript will work properly, but old variables might not be available at all and new ones may or may not be saved until Skript is able to create a backup of the old file and/or is able to connect to the database (which requires a restart of Skript)!");
+				logEx();
 			}
 		});
 
-		if (!TestMode.ENABLED) {
-			Bukkit.getPluginManager().registerEvents(new JoinUpdateNotificationListener(), this);
+		try (CountingLogHandler c = new CountingLogHandler(SkriptLogger.SEVERE).start()) {
+			if (!Variables.load())
+				if (c.getCount() == 0)
+					error("(no information available)");
+		} finally {
+			h.stop();
 		}
 
-		// Send a warning to console when the plugin is reloaded
-		Bukkit.getPluginManager().registerEvents(new ServerReloadListener(), this);
+		long vld = System.currentTimeMillis() - vls;
+		if (logNormal())
+			info("Loaded " + Variables.numVariables() + " variables in " + ((vld / 100) / 10.) + " seconds");
 
-		// Tell Timings that we are here!
-		SkriptTimings.setSkript(this);
-	}
-
-	private static class ServerReloadListener implements Listener {
-
-		@EventHandler
-		public void onServerReload(ServerLoadEvent event) {
-			if ((event.getType() != ServerLoadEvent.LoadType.RELOAD))
-				return;
-
-			for (OfflinePlayer player : Bukkit.getOperators()) {
-				if (player.isOnline()) {
-					player.getPlayer().sendMessage(ChatColor.YELLOW + getWarningMessage());
-					player.getPlayer().sendMessage(ChatColor.YELLOW + getRestartMessage());
-				}
-			}
-
-			Skript.warning(getWarningMessage());
-			Skript.warning(getRestartMessage());
-		}
-	}
-
-	private class JoinUpdateNotificationListener implements Listener {
-
-		@EventHandler
-		public void onJoin(PlayerJoinEvent event) {
-			if (!event.getPlayer().hasPermission("skript.admin"))
-				return;
-
-			new Task(Skript.this, 0) {
-				@Override
-				public void run() {
-					Player player = event.getPlayer();
-					SkriptUpdater updater = getUpdater();
-
-					// Don't actually check for updates to avoid breaking GitHub rate limit
-					if (updater == null || updater.getReleaseStatus() != ReleaseStatus.OUTDATED)
-						return;
-
-					// Last check indicated that an update is available
-					UpdateManifest update = updater.getUpdateManifest();
-
-					if (update == null)
-						return;
-
-					Skript.info(player, SkriptUpdater.m_update_available.toString(update.id, Skript.getVersion()));
-					player.sendMessage(TextComponentParser.instance()
-						.parse("Download it at: <aqua><underlined><click:open_url:" + update.downloadUrl + ">" + update.downloadUrl));
-				}
-			};
-		}
-  	}
-
-	private void runTests() {
-		info("Skript testing environment enabled, starting...");
-
-		// Delay is in Minecraft ticks.
-		AtomicLong shutdownDelay = new AtomicLong(0);
-		List<Class<?>> asyncTests = new ArrayList<>();
-		CompletableFuture<Void> onAsyncComplete = CompletableFuture.completedFuture(null);
-
-		if (TestMode.GEN_DOCS) {
-			Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "skript gen-docs");
-		} else if (TestMode.DEV_MODE) { // Developer controlled environment.
-			info("Test development mode enabled. Test scripts are at " + TestMode.TEST_DIR);
-			return;
-		} else {
-			info("Loading all tests from " + TestMode.TEST_DIR);
-
-			// Treat parse errors as fatal testing failure
-			TestingLogHandler errorCounter = new TestingLogHandler(Level.SEVERE);
-			try {
-				errorCounter.start();
-
-				// load example scripts (cleanup after)
-				ScriptLoader.loadScripts(new File(getScriptsFolder(), "-examples" + File.separator), errorCounter);
-				// unload these as to not interfere with the tests
-				ScriptLoader.unloadScripts(ScriptLoader.getLoadedScripts());
-
-				// load test directory scripts
-				ScriptLoader.loadScripts(TestMode.TEST_DIR.toFile(), errorCounter);
-			} finally {
-				errorCounter.stop();
-			}
-
-			Bukkit.getPluginManager().callEvent(new SkriptTestEvent());
-			if (errorCounter.getCount() > 0) {
-				TestTracker.testStarted("parse scripts");
-				TestTracker.testFailed(errorCounter.getCount() + " error(s) found");
-			}
-			if (errored) { // Check for exceptions thrown while script was executing
-				TestTracker.testStarted("run scripts");
-				TestTracker.testFailed("exception was thrown during execution");
-			}
-			if (TestMode.JUNIT) {
-				AtomicLong milliseconds = new AtomicLong(0),
-					tests = new AtomicLong(0), fails = new AtomicLong(0),
-					ignored = new AtomicLong(0), size = new AtomicLong(0);
-
-				info("Running sync JUnit tests...");
-				try {
-					// Search for all test classes
-					Set<Class<?>> classes = new HashSet<>();
-					ClassLoader.builder()
-						.addSubPackages("org.skriptlang.skript", "ch.njol.skript")
-						.filter(fqn -> fqn.endsWith("Test"))
-						.initialize(true)
-						.deep(true)
-						.forEachClass(clazz -> {
-							if (clazz.isAnonymousClass() || clazz.isLocalClass())
-								return;
-							classes.add(clazz);
-						})
-						.build()
-						.loadClasses(Skript.class, getFile());
-					// remove some known non-tests that get picked up
-					classes.remove(SkriptJUnitTest.class);
-					classes.remove(SkriptAsyncJUnitTest.class);
-
-					size.set(classes.size());
-					for (Class<?> clazz : classes) {
-						if (SkriptAsyncJUnitTest.class.isAssignableFrom(clazz)) {
-							asyncTests.add(clazz); // do these later, all together
-							continue;
-						}
-
-						runTest(clazz, shutdownDelay, tests, milliseconds, ignored, fails);
-					}
-				} catch (InstantiationException | IllegalAccessException | IllegalArgumentException |
-						 InvocationTargetException | NoSuchMethodException | SecurityException e) {
-					Skript.exception(e, "Failed to initalize test JUnit classes.");
-				}
-				if (ignored.get() > 0)
-					Skript.warning("There were " + ignored + " ignored test cases! This can mean they are not properly setup in order in that class!");
-
-				onAsyncComplete = CompletableFuture.runAsync(() -> {
-					info("Running async JUnit tests...");
-					try {
-						for (Class<?> clazz : asyncTests) {
-							runTest(clazz, shutdownDelay, tests, milliseconds, ignored, fails);
-						}
-					} catch (InstantiationException | IllegalAccessException | IllegalArgumentException |
-							 InvocationTargetException | NoSuchMethodException | SecurityException e) {
-						Skript.exception(e, "Failed to initalize test JUnit classes.");
-					}
-					if (ignored.get() > 0)
-						Skript.warning("There were " + ignored + " ignored test cases! " +
-							"This can mean they are not properly setup in order in that class!");
-
-					info("Completed " + tests + " JUnit tests in " + size + " classes with " + fails +
-						" failures in " + milliseconds + " milliseconds.");
-				});
-			}
-		}
-
-		onAsyncComplete.thenRun(() -> {
-			double display = shutdownDelay.get() / 20.0;
-			info("Testing done, shutting down the server in " + display + " second" + (display == 1 ? "" : "s") + "...");
-
-			// Delay server shutdown to stop the server from crashing because the current tick takes a long time due to all the tests
-			Bukkit.getScheduler().runTaskLater(Skript.this, () -> {
-				info("Shutting down server.");
-				if (TestMode.JUNIT && !EffObjectives.isJUnitComplete())
-					EffObjectives.fail();
-
-				info("Collecting results to " + TestMode.RESULTS_FILE);
-				String results = new GsonBuilder()
-					.setPrettyPrinting() // Easier to read lines
-					.disableHtmlEscaping() // Fixes issue with "'" character in test strings going unicode
-					.create().toJson(TestTracker.collectResults());
-				try {
-					Files.write(TestMode.RESULTS_FILE, results.getBytes(StandardCharsets.UTF_8));
-				} catch (IOException e) {
-					Skript.exception(e, "Failed to write test results.");
-				}
-				// delay by 1 tick to avoid the watchdog from thinking the shutdown tick took too long.
-				Bukkit.getScheduler().runTaskLater(Skript.this, () -> Bukkit.getServer().shutdown(), 1);
-			}, shutdownDelay.get());
-		});
-	}
-
-	private void runTest(Class<?> clazz, AtomicLong shutdownDelay, AtomicLong tests,
-						 AtomicLong milliseconds, AtomicLong ignored, AtomicLong fails)
-		throws NoSuchMethodException, InvocationTargetException, InstantiationException, IllegalAccessException {
-		String test = clazz.getName();
-		SkriptJUnitTest.setCurrentJUnitTest(test);
-		SkriptJUnitTest.setShutdownDelay(0);
-
-		info("Running JUnit test '" + test + "'");
-		Result result = JUnitCore.runClasses(clazz);
-		TestTracker.testStarted("JUnit: '" + test + "'");
+		// Skript initialization done
+		debug("Early init done");
 
 		/*
-		 * Usage of @After is pointless if the JUnit class requires delay. As the @After will happen instantly.
-		 * The JUnit must override the 'cleanup' method to avoid Skript automatically cleaning up the test data.
+		 * Start loading scripts
 		 */
-		boolean overrides = false;
-		for (Method method : clazz.getDeclaredMethods()) {
-			if (!method.isAnnotationPresent(After.class))
-				continue;
-			if (SkriptJUnitTest.getShutdownDelay() > 1)
-				warning("Methods annotated with @After in happen instantaneously, and '" + test + "' requires a delay. Do test cleanup in the junit script file or 'cleanup' method.");
-			if (method.getName().equals("cleanup"))
-				overrides = true;
-		}
-		if (SkriptJUnitTest.getShutdownDelay() > 1 && !overrides)
-			error("The JUnit class '" + test + "' does not override the method 'cleanup', thus the test data will instantly be cleaned up " +
-				"despite requiring a longer shutdown time: " + SkriptJUnitTest.getShutdownDelay());
+		Date start = new Date();
+		CountingLogHandler logHandler = new CountingLogHandler(Level.SEVERE);
 
-		shutdownDelay.set(Math.max(shutdownDelay.get(), SkriptJUnitTest.getShutdownDelay()));
-		tests.getAndAdd(result.getRunCount());
-		milliseconds.getAndAdd(result.getRunTime());
-		ignored.getAndAdd(result.getIgnoreCount());
-		fails.getAndAdd(result.getFailureCount());
+		File scriptsFolder = getScriptsFolder();
+		ScriptLoader.updateDisabledScripts(scriptsFolder.toPath());
+		ScriptLoader.loadScripts(scriptsFolder, logHandler)
+			.thenAccept(scriptInfo -> {
+				try {
+					if (logHandler.getCount() == 0)
+						Skript.info(m_no_errors.toString());
+					if (scriptInfo.files == 0)
+						Skript.warning(m_no_scripts.toString());
+					if (Skript.logNormal() && scriptInfo.files > 0)
+						Skript.info(m_scripts_loaded.toString(
+							scriptInfo.files,
+							scriptInfo.structures,
+							start.difference(new Date())
+						));
 
-		// If JUnit failures are present, add them to the TestTracker.
-		for (Failure failure : result.getFailures()) {
-			String message = failure.getMessage() == null ? "" : " " + failure.getMessage();
-			TestTracker.JUnitTestFailed(test, message);
-			Skript.exception(failure.getException(), "JUnit test '" + failure.getTestHeader() + " failed.");
-		}
+					Skript.info(m_finished_loading.toString());
+					for (Runnable callback : finishedLoadingCallbacks) {
+						try {
+							callback.run();
+						} catch (Exception e) {
+							throw Skript.exception(e);
+						}
+					}
+				} catch (Exception e) {
+					// Something went wrong, we need to make sure the exception is printed
+					throw Skript.exception(e);
+				}
+			});
+		starting = false;
+	}
 
-		if (SkriptJUnitTest.class.isAssignableFrom(clazz) &&
-			!SkriptAsyncJUnitTest.class.isAssignableFrom(clazz)) // can't access blocks, entities async
-			((SkriptJUnitTest) clazz.getConstructor().newInstance()).cleanup();
-		SkriptJUnitTest.clearJUnitTest();
+	public static boolean isStarting() {
+		return starting;
+	}
+
+	public static void onRegistration(Runnable runnable) {
+		registration = runnable;
+	}
+
+	/**
+	 * Registers a callback invoked after scripts finish loading (after the "Finished loading." message).
+	 */
+	public static void onFinishedLoading(Runnable runnable) {
+		finishedLoadingCallbacks.add(runnable);
 	}
 
 	/**
@@ -1040,20 +595,6 @@ public final class Skript extends JavaPlugin implements Listener {
 				}
 			}
 
-			// Use BurgerHelper to create some mappings, then dump them as JSON
-			try {
-				BurgerHelper burger = new BurgerHelper(burgerInput);
-				Map<String,Material> materials = burger.mapMaterials();
-				Map<Integer,Material> ids = BurgerHelper.mapIds();
-
-				Gson gson = new Gson();
-				Files.write(folder.resolve("materials_mappings.json"), gson.toJson(materials)
-						.getBytes(StandardCharsets.UTF_8), StandardOpenOption.CREATE);
-				Files.write(folder.resolve("id_mappings.json"), gson.toJson(ids)
-						.getBytes(StandardCharsets.UTF_8), StandardOpenOption.CREATE);
-			} catch (IOException e) {
-				Skript.exception(e);
-			}
 		}
 	}
 
@@ -1069,27 +610,15 @@ public final class Skript extends JavaPlugin implements Listener {
 	}
 
 	/**
-	 * @return Whether this server is running Minecraft <tt>major.minor</tt> or higher
+	 * Used to test whether certain Bukkit features are supported.
+	 *
+	 * @param className
+	 * @return Whether the given class exists.
+	 * @deprecated use {@link #classExists(String)}
 	 */
-	public static boolean isRunningMinecraft(final int major, final int minor) {
-		if (minecraftVersion.compareTo(UNKNOWN_VERSION) == 0) { // Make sure minecraftVersion is properly assigned.
-			updateMinecraftVersion();
-		}
-		return minecraftVersion.compareTo(major, minor) >= 0;
-	}
-
-	public static boolean isRunningMinecraft(final int major, final int minor, final int revision) {
-		if (minecraftVersion.compareTo(UNKNOWN_VERSION) == 0) {
-			updateMinecraftVersion();
-		}
-		return minecraftVersion.compareTo(major, minor, revision) >= 0;
-	}
-
-	public static boolean isRunningMinecraft(final Version v) {
-		if (minecraftVersion.compareTo(UNKNOWN_VERSION) == 0) {
-			updateMinecraftVersion();
-		}
-		return minecraftVersion.compareTo(v) >= 0;
+	@Deprecated
+	public static boolean supports(final String className) {
+		return classExists(className);
 	}
 
 	/**
@@ -1166,15 +695,7 @@ public final class Skript extends JavaPlugin implements Listener {
 		}
 	}
 
-	@Nullable
-	static Metrics metrics;
-
-	@Nullable
-	public static Metrics getMetrics() {
-		return metrics;
-	}
-
-	@SuppressWarnings({"null", "removal"})
+	@SuppressWarnings("null")
 	private final static Collection<Closeable> closeOnDisable = Collections.synchronizedCollection(new ArrayList<Closeable>());
 
 	/**
@@ -1184,91 +705,27 @@ public final class Skript extends JavaPlugin implements Listener {
 	 *
 	 * @param closeable
 	 */
-	@SuppressWarnings("removal")
 	public static void closeOnDisable(final Closeable closeable) {
 		closeOnDisable.add(closeable);
 	}
 
-	@SuppressWarnings("unused")
-	@EventHandler
-	public void onPluginDisable(PluginDisableEvent event) {
-		Plugin plugin = event.getPlugin();
-		PluginDescriptionFile descriptionFile = plugin.getDescription();
-		if (descriptionFile.getDepend().contains("Skript") || descriptionFile.getSoftDepend().contains("Skript")) {
-			// An addon being disabled, check if server is being stopped
-			if (!isServerRunning()) {
-				beforeDisable();
-			}
-		}
-	}
-
-	private static final boolean IS_STOPPING_EXISTS;
 	@Nullable
 	private static Method IS_RUNNING;
 	@Nullable
 	private static Object MC_SERVER;
 
-	static {
-		IS_STOPPING_EXISTS = methodExists(Server.class, "isStopping");
-
-		if (!IS_STOPPING_EXISTS) {
-			Server server = Bukkit.getServer();
-			Class<?> clazz = server.getClass();
-
-			Method serverMethod;
-			try {
-				serverMethod = clazz.getMethod("getServer");
-			} catch (NoSuchMethodException e) {
-				throw new RuntimeException(e);
-			}
-
-			try {
-				MC_SERVER = serverMethod.invoke(server);
-			} catch (IllegalAccessException | InvocationTargetException e) {
-				throw new RuntimeException(e);
-			}
-
-			try {
-				// Spigot removed the mapping for this method in 1.18, so its back to obfuscated method
-				// 1.19 mapping is u and 1.18 is v
-				String isRunningMethod = "isRunning";
-
-				if (Skript.isRunningMinecraft(1, 20, 5)) {
-					isRunningMethod = "x";
-				} else if (Skript.isRunningMinecraft(1, 20)) {
-					isRunningMethod = "v";
-				} else if (Skript.isRunningMinecraft(1, 19)) {
-					isRunningMethod = "u";
-				} else if (Skript.isRunningMinecraft(1, 18)) {
-					isRunningMethod = "v";
-				}
-				IS_RUNNING = MC_SERVER.getClass().getMethod(isRunningMethod);
-			} catch (NoSuchMethodException e) {
-				throw new RuntimeException(e);
-			}
-		}
-	}
-
 	@SuppressWarnings("ConstantConditions")
 	private boolean isServerRunning() {
-		if (IS_STOPPING_EXISTS)
-			return !Bukkit.getServer().isStopping();
-
-		try {
-			return (boolean) IS_RUNNING.invoke(MC_SERVER);
-		} catch (IllegalAccessException | InvocationTargetException e) {
-			throw new RuntimeException(e);
-		}
+		return false;
 	}
 
 	private void beforeDisable() {
 		partDisabled = true;
-		EvtSkript.onSkriptStop(); // TODO [code style] warn user about delays in Skript stop events
+
 		ScriptLoader.unloadScripts(ScriptLoader.getLoadedScripts());
 	}
 
 	@Override
-	@SuppressWarnings("removal")
 	public void onDisable() {
 		if (disabled)
 			return;
@@ -1277,8 +734,7 @@ public final class Skript extends JavaPlugin implements Listener {
 		if (!partDisabled) {
 			beforeDisable();
 		}
-
-		Bukkit.getScheduler().cancelTasks(this);
+		this.experimentRegistry = null;
 
 		for (Closeable c : closeOnDisable) {
 			try {
@@ -1292,16 +748,7 @@ public final class Skript extends JavaPlugin implements Listener {
 	// ================ CONSTANTS, OPTIONS & OTHER ================
 
 	public final static String SCRIPTSFOLDER = "scripts";
-
-	public static void outdatedError() {
-		error("Skript v" + getInstance().getDescription().getVersion() + " is not fully compatible with Bukkit " + Bukkit.getVersion() + ". Some feature(s) will be broken until you update Skript.");
-	}
-
-	public static void outdatedError(final Exception e) {
-		outdatedError();
-		if (debug())
-			e.printStackTrace();
-	}
+	public final static String ADDONSFOLDER = "addons";
 
 	/**
 	 * A small value, useful for comparing doubles or floats.
@@ -1375,14 +822,15 @@ public final class Skript extends JavaPlugin implements Listener {
 
 	private static void stopAcceptingRegistrations() {
 		Converters.createChainedConverters();
-		ExprArithmetic.registerExpression();
+
 		acceptRegistrations = false;
+
 		Classes.onRegistrationsStop();
 	}
 
 	// ================ ADDONS ================
 
-	@Deprecated(since = "2.10.0", forRemoval = true)
+	@Deprecated
 	private static final Set<SkriptAddon> addons = new HashSet<>();
 
 	/**
@@ -1390,10 +838,7 @@ public final class Skript extends JavaPlugin implements Listener {
 	 * and adding new strings to Skript's localization system (e.g. the required "types.[type]" strings for registered classes).
 	 *
 	 * @param plugin The plugin
-	 * @deprecated Use {@link org.skriptlang.skript.Skript#registerAddon(Class, String)}.
-	 * Obtain a Skript instance with {@link #instance()}.
 	 */
-	@Deprecated(since = "2.14", forRemoval = true)
 	public static SkriptAddon registerAddon(JavaPlugin plugin) {
 		checkAcceptRegistrations();
 		SkriptAddon addon = new SkriptAddon(plugin);
@@ -1401,12 +846,6 @@ public final class Skript extends JavaPlugin implements Listener {
 		return addon;
 	}
 
-	/**
-	 * @deprecated There is no exact replacement for this method.
-	 * Consider using {@link #getAddon(String)} with the name of the plugin ({@link JavaPlugin#getName()}).
-	 * Obtain a Skript instance with {@link #instance()}.
-	 */
-	@Deprecated(since = "2.14", forRemoval = true)
 	public static @Nullable SkriptAddon getAddon(JavaPlugin plugin) {
 		if (plugin == Skript.getInstance()) {
 			return Skript.getAddonInstance();
@@ -1419,11 +858,6 @@ public final class Skript extends JavaPlugin implements Listener {
 		return null;
 	}
 
-	/**
-	 * @deprecated Use {@link org.skriptlang.skript.Skript#addon(String)}.
-	 * Obtain a Skript instance with {@link #instance()}.
-	 */
-	@Deprecated(since = "2.14", forRemoval = true)
 	public static @Nullable SkriptAddon getAddon(String name) {
 		if (name.equals(Skript.getInstance().getName())) {
 			return Skript.getAddonInstance();
@@ -1436,11 +870,6 @@ public final class Skript extends JavaPlugin implements Listener {
 		return null;
 	}
 
-	/**
-	 * @deprecated Use {@link org.skriptlang.skript.Skript#addons()}.
-	 * Obtain a Skript instance with {@link #instance()}.
-	 */
-	@Deprecated(since = "2.14", forRemoval = true)
 	public static @Unmodifiable Collection<SkriptAddon> getAddons() {
 		Set<SkriptAddon> addons = new HashSet<>(Skript.addons);
 		addons.addAll(instance().addons().stream()
@@ -1451,14 +880,12 @@ public final class Skript extends JavaPlugin implements Listener {
 		return Collections.unmodifiableCollection(addons);
 	}
 
-	@Deprecated(since = "2.10.0", forRemoval = true)
+	@Deprecated
 	private static @Nullable SkriptAddon addon;
 
 	/**
 	 * @return A {@link SkriptAddon} representing Skript.
-	 * @deprecated Use {@link #instance()} instead.
 	 */
-	@Deprecated(since = "2.14", forRemoval = true)
 	public static SkriptAddon getAddonInstance() {
 		if (addon == null) {
 			addon = SkriptAddon.fromModern(instance());
@@ -1473,7 +900,7 @@ public final class Skript extends JavaPlugin implements Listener {
 	 * @deprecated This method exists solely for compatibility reasons.
 	 */
 	@ApiStatus.Internal
-	@Deprecated(since = "2.14", forRemoval = true)
+	@Deprecated(since = "INSERT VERSION", forRemoval = true)
 	public static Origin getSyntaxOrigin(Class<?> source) {
 		JavaPlugin plugin;
 		try {
@@ -1488,35 +915,14 @@ public final class Skript extends JavaPlugin implements Listener {
 		return Origin.UNKNOWN;
 	}
 
-	private static final StackWalker STACK_WALKER =
-			StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE);
-
-	/**
-	 * Finds the first class outside of {@link Skript} in the current call stack,
-	 * which is the class that invoked a legacy registration method.
-	 * @param fallback The class to return if no such class is found.
-	 * @return The registering class, or {@code fallback}.
-	 */
-	private static Class<?> getRegisteringClass(Class<?> fallback) {
-		return STACK_WALKER.walk(frames -> frames
-				.map(StackWalker.StackFrame::getDeclaringClass)
-				.filter(declaringClass -> declaringClass != Skript.class)
-				.findFirst()
-				.orElse(fallback));
-	}
-
 	/**
 	 * Registers a {@link Condition}.
 	 *
 	 * @param conditionClass The condition's class
 	 * @param patterns Skript patterns to match this condition
-	 * @deprecated Use {@link SyntaxRegistry#register(Key, SyntaxInfo)} with {@link SyntaxRegistry#CONDITION}.
-	 * Create a {@link SyntaxInfo} with {@link SyntaxInfo#builder(Class)}.
-	 * Obtain a {@link SyntaxRegistry} through {@link org.skriptlang.skript.addon.SkriptAddon#syntaxRegistry()}.
 	 */
-	@Deprecated(since = "2.14", forRemoval = true)
 	public static <E extends Condition> void registerCondition(Class<E> conditionClass, String... patterns) throws IllegalArgumentException {
-		registerCondition(conditionClass, ConditionType.COMBINED, patterns);
+		registerCondition(conditionClass, Condition.ConditionType.COMBINED, patterns);
 	}
 
 	/**
@@ -1525,19 +931,14 @@ public final class Skript extends JavaPlugin implements Listener {
 	 * @param conditionClass The condition's class
 	 * @param type The type of condition which affects its priority in the parsing search
 	 * @param patterns Skript patterns to match this condition
-	 * @deprecated Use {@link SyntaxRegistry#register(Key, SyntaxInfo)} with {@link SyntaxRegistry#CONDITION}.
-	 * Create a {@link SyntaxInfo} with {@link SyntaxInfo#builder(Class)}.
-	 * Specify a custom priority ({@link SyntaxInfo.Builder#priority(Priority)}) to replace {@code type}.
-	 * Obtain a {@link SyntaxRegistry} through {@link org.skriptlang.skript.addon.SkriptAddon#syntaxRegistry()}.
 	 */
-	@Deprecated(since = "2.14", forRemoval = true)
-	public static <E extends Condition> void registerCondition(Class<E> conditionClass, ConditionType type, String... patterns) throws IllegalArgumentException {
+	public static <E extends Condition> void registerCondition(Class<E> conditionClass, Condition.ConditionType type, String... patterns) throws IllegalArgumentException {
 		checkAcceptRegistrations();
 		skript.syntaxRegistry().register(SyntaxRegistry.CONDITION, SyntaxInfo.builder(conditionClass)
-				.priority(type.priority())
-				.origin(getSyntaxOrigin(conditionClass))
-				.addPatterns(patterns)
-				.build()
+			.priority(type.priority())
+			.origin(getSyntaxOrigin(conditionClass))
+			.addPatterns(patterns)
+			.build()
 		);
 	}
 
@@ -1546,17 +947,13 @@ public final class Skript extends JavaPlugin implements Listener {
 	 *
 	 * @param effectClass The effect's class
 	 * @param patterns Skript patterns to match this effect
-	 * @deprecated Use {@link SyntaxRegistry#register(Key, SyntaxInfo)} with {@link SyntaxRegistry#EFFECT}.
-	 * Create a {@link SyntaxInfo} with {@link SyntaxInfo#builder(Class)}.
-	 * Obtain a {@link SyntaxRegistry} through {@link org.skriptlang.skript.addon.SkriptAddon#syntaxRegistry()}.
 	 */
-	@Deprecated(since = "2.14", forRemoval = true)
 	public static <E extends Effect> void registerEffect(Class<E> effectClass, String... patterns) throws IllegalArgumentException {
 		checkAcceptRegistrations();
 		skript.syntaxRegistry().register(SyntaxRegistry.EFFECT, SyntaxInfo.builder(effectClass)
-				.origin(getSyntaxOrigin(effectClass))
-				.addPatterns(patterns)
-				.build()
+			.origin(getSyntaxOrigin(effectClass))
+			.addPatterns(patterns)
+			.build()
 		);
 	}
 
@@ -1566,66 +963,43 @@ public final class Skript extends JavaPlugin implements Listener {
 	 * @param sectionClass The section's class
 	 * @param patterns Skript patterns to match this section
 	 * @see Section
-	 * @deprecated Use {@link SyntaxRegistry#register(Key, SyntaxInfo)} with {@link SyntaxRegistry#SECTION}.
-	 * Create a {@link SyntaxInfo} with {@link SyntaxInfo#builder(Class)}.
-	 * Obtain a {@link SyntaxRegistry} through {@link org.skriptlang.skript.addon.SkriptAddon#syntaxRegistry()}.
 	 */
-	@Deprecated(since = "2.14", forRemoval = true)
 	public static <E extends Section> void registerSection(Class<E> sectionClass, String... patterns) throws IllegalArgumentException {
 		checkAcceptRegistrations();
+
 		skript.syntaxRegistry().register(SyntaxRegistry.SECTION, SyntaxInfo.builder(sectionClass)
-				.origin(getSyntaxOrigin(sectionClass))
-				.addPatterns(patterns)
-				.build()
+			.origin(getSyntaxOrigin(sectionClass))
+			.addPatterns(patterns)
+			.build()
 		);
 	}
 
-	/**
-	 * @deprecated Use {@link SyntaxRegistry#syntaxes(Key)} with {@link SyntaxRegistry#STATEMENT}.
-	 * Obtain a {@link SyntaxRegistry} through {@link org.skriptlang.skript.addon.SkriptAddon#syntaxRegistry()}.
-	 */
-	@Deprecated(since = "2.14", forRemoval = true)
 	public static @Unmodifiable Collection<SyntaxElementInfo<? extends Statement>> getStatements() {
 		return instance().syntaxRegistry()
-				.syntaxes(SyntaxRegistry.STATEMENT).stream()
-				.map(SyntaxElementInfo::<SyntaxElementInfo<Statement>, Statement>fromModern)
-				.collect(Collectors.toUnmodifiableList());
+			.syntaxes(SyntaxRegistry.STATEMENT).stream()
+			.map(SyntaxElementInfo::<SyntaxElementInfo<Statement>, Statement>fromModern)
+			.collect(Collectors.toUnmodifiableList());
 	}
 
-	/**
-	 * @deprecated Use {@link SyntaxRegistry#syntaxes(Key)} with {@link SyntaxRegistry#CONDITION}.
-	 * Obtain a {@link SyntaxRegistry} through {@link org.skriptlang.skript.addon.SkriptAddon#syntaxRegistry()}.
-	 */
-	@Deprecated(since = "2.14", forRemoval = true)
 	public static @Unmodifiable Collection<SyntaxElementInfo<? extends Condition>> getConditions() {
 		return instance().syntaxRegistry()
-				.syntaxes(SyntaxRegistry.CONDITION).stream()
-				.map(SyntaxElementInfo::<SyntaxElementInfo<Condition>, Condition>fromModern)
-				.collect(Collectors.toUnmodifiableList());
+			.syntaxes(SyntaxRegistry.CONDITION).stream()
+			.map(SyntaxElementInfo::<SyntaxElementInfo<Condition>, Condition>fromModern)
+			.collect(Collectors.toUnmodifiableList());
 	}
 
-	/**
-	 * @deprecated Use {@link SyntaxRegistry#syntaxes(Key)} with {@link SyntaxRegistry#EFFECT}.
-	 * Obtain a {@link SyntaxRegistry} through {@link org.skriptlang.skript.addon.SkriptAddon#syntaxRegistry()}.
-	 */
-	@Deprecated(since = "2.14", forRemoval = true)
 	public static @Unmodifiable Collection<SyntaxElementInfo<? extends Effect>> getEffects() {
 		return instance().syntaxRegistry()
-				.syntaxes(SyntaxRegistry.EFFECT).stream()
-				.map(SyntaxElementInfo::<SyntaxElementInfo<Effect>, Effect>fromModern)
-				.collect(Collectors.toUnmodifiableList());
+			.syntaxes(SyntaxRegistry.EFFECT).stream()
+			.map(SyntaxElementInfo::<SyntaxElementInfo<Effect>, Effect>fromModern)
+			.collect(Collectors.toUnmodifiableList());
 	}
 
-	/**
-	 * @deprecated Use {@link SyntaxRegistry#syntaxes(Key)} with {@link SyntaxRegistry#SECTION}.
-	 * Obtain a {@link SyntaxRegistry} through {@link org.skriptlang.skript.addon.SkriptAddon#syntaxRegistry()}.
-	 */
-	@Deprecated(since = "2.14", forRemoval = true)
 	public static @Unmodifiable Collection<SyntaxElementInfo<? extends Section>> getSections() {
 		return instance().syntaxRegistry()
-				.syntaxes(SyntaxRegistry.SECTION).stream()
-				.map(SyntaxElementInfo::<SyntaxElementInfo<Section>, Section>fromModern)
-				.collect(Collectors.toUnmodifiableList());
+			.syntaxes(SyntaxRegistry.SECTION).stream()
+			.map(SyntaxElementInfo::<SyntaxElementInfo<Section>, Section>fromModern)
+			.collect(Collectors.toUnmodifiableList());
 	}
 
 	// ================ EXPRESSIONS ================
@@ -1633,34 +1007,25 @@ public final class Skript extends JavaPlugin implements Listener {
 	/**
 	 * Registers an expression.
 	 *
-	 * @param expressionClass The expression's class
+	 * @param expressionType The expression's class
 	 * @param returnType The superclass of all values returned by the expression
 	 * @param type The expression's {@link ExpressionType type}. This is used to determine in which order to try to parse expressions.
 	 * @param patterns Skript patterns that match this expression
 	 * @throws IllegalArgumentException if returnType is not a normal class
-	 * @deprecated Use {@link SyntaxRegistry#register(Key, SyntaxInfo)} with {@link SyntaxRegistry#EXPRESSION}.
-	 * Create a {@link SyntaxInfo.Expression} with {@link SyntaxInfo.Expression#builder(Class, Class)}.
-	 * Specify a custom priority ({@link SyntaxInfo.Builder#priority(Priority)}) to replace {@code type}.
-	 * Obtain a {@link SyntaxRegistry} through {@link org.skriptlang.skript.addon.SkriptAddon#syntaxRegistry()}.
 	 */
-	@Deprecated(since = "2.14", forRemoval = true)
 	public static <E extends Expression<T>, T> void registerExpression(
-		Class<E> expressionClass, Class<T> returnType, ExpressionType type, String... patterns
+		Class<E> expressionType, Class<T> returnType, ExpressionType type, String... patterns
 	) throws IllegalArgumentException {
 		checkAcceptRegistrations();
-		skript.syntaxRegistry().register(SyntaxRegistry.EXPRESSION, SyntaxInfo.Expression.builder(expressionClass, returnType)
-				.priority(type.priority())
-				.origin(getSyntaxOrigin(expressionClass))
-				.addPatterns(patterns)
-				.build()
+		skript.syntaxRegistry().register(SyntaxRegistry.EXPRESSION, SyntaxInfo.Expression.builder(expressionType, returnType)
+			.priority(type.priority())
+			.origin(getSyntaxOrigin(expressionType))
+			.addPatterns(patterns)
+			.build()
 		);
 	}
 
-	/**
-	 * @deprecated Use {@link SyntaxRegistry#syntaxes(Key)} with {@link SyntaxRegistry#EXPRESSION}.
-	 * Obtain a {@link SyntaxRegistry} through {@link org.skriptlang.skript.addon.SkriptAddon#syntaxRegistry()}.
-	 */
-	@Deprecated(since = "2.14", forRemoval = true)
+	@SuppressWarnings("null")
 	public static Iterator<ExpressionInfo<?, ?>> getExpressions() {
 		List<ExpressionInfo<?, ?>> list = new ArrayList<>();
 		for (SyntaxInfo.Expression<?, ?> info : instance().syntaxRegistry().syntaxes(SyntaxRegistry.EXPRESSION))
@@ -1668,22 +1033,16 @@ public final class Skript extends JavaPlugin implements Listener {
 		return list.iterator();
 	}
 
-	/**
-	 * @deprecated There is no exact replacement for this method.
-	 * Use {@link SyntaxRegistry#syntaxes(Key)} with {@link SyntaxRegistry#SECTION} and filter the results.
-	 * Obtain a {@link SyntaxRegistry} through {@link org.skriptlang.skript.addon.SkriptAddon#syntaxRegistry()}.
-	 */
-	@Deprecated(since = "2.14", forRemoval = true)
-	public static Iterator<ExpressionInfo<?, ?>> getExpressions(Class<?>... returnTypes) {
+	public static Iterator<ExpressionInfo<?, ?>> getExpressions(final Class<?>... returnTypes) {
 		return new CheckedIterator<>(getExpressions(), info -> {
 			if (info == null || info.returnType == Object.class)
 				return true;
 			for (Class<?> returnType : returnTypes) {
 				assert returnType != null;
 				if (Converters.converterExists(info.returnType, returnType))
-					return true;
-			}
-			return false;
+						return true;
+				}
+				return false;
 		});
 	}
 
@@ -1698,12 +1057,8 @@ public final class Skript extends JavaPlugin implements Listener {
 	 * @param event The Bukkit event this event applies to
 	 * @param patterns Skript patterns to match this event
 	 * @return A SkriptEventInfo representing the registered event. Used to generate Skript's documentation.
-	 * @deprecated Use {@link SyntaxRegistry#register(Key, SyntaxInfo)} with {@link BukkitSyntaxInfos.Event#KEY}.
-	 * Create a {@link BukkitSyntaxInfos.Event} with {@link BukkitSyntaxInfos.Event#builder(Class, String)}.
-	 * Obtain a {@link SyntaxRegistry} through {@link org.skriptlang.skript.addon.SkriptAddon#syntaxRegistry()}.
 	 */
 	@SuppressWarnings("unchecked")
-	@Deprecated(since = "2.14", forRemoval = true)
 	public static <E extends SkriptEvent> SkriptEventInfo<E> registerEvent(String name, Class<E> c, Class<? extends Event> event, String... patterns) {
 		return registerEvent(name, c, new Class[] {event}, patterns);
 	}
@@ -1716,145 +1071,66 @@ public final class Skript extends JavaPlugin implements Listener {
 	 * @param events The Bukkit events this event applies to
 	 * @param patterns Skript patterns to match this event
 	 * @return A SkriptEventInfo representing the registered event. Used to generate Skript's documentation.
-	 * @deprecated Use {@link SyntaxRegistry#register(Key, SyntaxInfo)} with {@link BukkitSyntaxInfos.Event#KEY}.
-	 * Create a {@link BukkitSyntaxInfos.Event} with {@link BukkitSyntaxInfos.Event#builder(Class, String)}.
-	 * Obtain a {@link SyntaxRegistry} through {@link org.skriptlang.skript.addon.SkriptAddon#syntaxRegistry()}.
 	 */
+
 	@SuppressWarnings("ConstantConditions") // caused by bad array annotations
-	@Deprecated(since = "2.14", forRemoval = true)
 	public static <E extends SkriptEvent> SkriptEventInfo<E> registerEvent(
 		String name, Class<E> eventClass, Class<? extends Event>[] events, String... patterns
 	) {
 		checkAcceptRegistrations();
 		for (int i = 0; i < patterns.length; i++)
 			patterns[i] = BukkitSyntaxInfos.fixPattern(patterns[i]);
-
-		// Event classes may be shared between addons (e.g. SimpleEvent), so the origin is
-		// determined from the class that registered the event rather than the event class.
-		Class<?> registeringClass = getRegisteringClass(eventClass);
-		Origin origin = getSyntaxOrigin(registeringClass);
-		if (origin == Origin.UNKNOWN)
-			origin = getSyntaxOrigin(eventClass);
-
-		var legacy = new SkriptEventInfo.ModernSkriptEventInfo<>(
-				name, patterns, eventClass, registeringClass.getName(), events, origin);
+		var legacy = new SkriptEventInfo.ModernSkriptEventInfo<>(name, patterns, eventClass, "", events);
 		skript.syntaxRegistry().register(BukkitSyntaxInfos.Event.KEY, legacy);
 		return legacy;
 	}
 
-	/**
-	 * @deprecated Use {@link SyntaxRegistry#register(Key, SyntaxInfo)} with {@link SyntaxRegistry#STRUCTURE}.
-	 * Create a {@link SyntaxInfo.Structure} with {@link SyntaxInfo.Structure#builder(Class)}.
-	 * Obtain a {@link SyntaxRegistry} through {@link org.skriptlang.skript.addon.SkriptAddon#syntaxRegistry()}.
-	 */
-	@Deprecated(since = "2.14", forRemoval = true)
 	public static <E extends Structure> void registerStructure(Class<E> structureClass, String... patterns) {
 		checkAcceptRegistrations();
 		skript.syntaxRegistry().register(SyntaxRegistry.STRUCTURE, SyntaxInfo.Structure.builder(structureClass)
-				.origin(getSyntaxOrigin(structureClass))
-				.addPatterns(patterns)
-				.build()
+			.origin(getSyntaxOrigin(structureClass))
+			.addPatterns(patterns)
+			.build()
 		);
 	}
 
-	/**
-	 * @deprecated Use {@link SyntaxRegistry#register(Key, SyntaxInfo)} with {@link SyntaxRegistry#STRUCTURE}.
-	 * Create a {@link SyntaxInfo.Structure} with {@link SyntaxInfo.Structure#builder(Class)}.
-	 * Obtain a {@link SyntaxRegistry} through {@link org.skriptlang.skript.addon.SkriptAddon#syntaxRegistry()}.
-	 */
-	@Deprecated(since = "2.14", forRemoval = true)
 	public static <E extends Structure> void registerSimpleStructure(Class<E> structureClass, String... patterns) {
 		checkAcceptRegistrations();
 		skript.syntaxRegistry().register(SyntaxRegistry.STRUCTURE, SyntaxInfo.Structure.builder(structureClass)
-				.origin(getSyntaxOrigin(structureClass))
-				.addPatterns(patterns)
-				.nodeType(SyntaxInfo.Structure.NodeType.SIMPLE)
-				.build()
+			.origin(getSyntaxOrigin(structureClass))
+			.addPatterns(patterns)
+			.nodeType(SyntaxInfo.Structure.NodeType.SIMPLE)
+			.build()
 		);
 	}
 
-	/**
-	 * @deprecated Use {@link SyntaxRegistry#register(Key, SyntaxInfo)} with {@link SyntaxRegistry#STRUCTURE}.
-	 * Create a {@link SyntaxInfo.Structure} with {@link SyntaxInfo.Structure#builder(Class)}.
-	 * Obtain a {@link SyntaxRegistry} through {@link org.skriptlang.skript.addon.SkriptAddon#syntaxRegistry()}.
-	 */
-	@Deprecated(since = "2.14", forRemoval = true)
 	public static <E extends Structure> void registerStructure(
 		Class<E> structureClass, EntryValidator entryValidator, String... patterns
 	) {
-		registerStructure(structureClass, entryValidator, DefaultSyntaxInfos.Structure.NodeType.SECTION, patterns);
-	}
-
-	/**
-	 * @deprecated Use {@link SyntaxRegistry#register(Key, SyntaxInfo)} with {@link SyntaxRegistry#STRUCTURE}.
-	 * Create a {@link SyntaxInfo.Structure} with {@link SyntaxInfo.Structure#builder(Class)}.
-	 * Obtain a {@link SyntaxRegistry} through {@link org.skriptlang.skript.addon.SkriptAddon#syntaxRegistry()}.
-	 */
-	@Deprecated(since = "2.14", forRemoval = true)
-	public static <E extends Structure> void registerStructure(
-		Class<E> structureClass, EntryValidator entryValidator, DefaultSyntaxInfos.Structure.NodeType nodeType, String... patterns
-	) {
 		checkAcceptRegistrations();
 		skript.syntaxRegistry().register(SyntaxRegistry.STRUCTURE, SyntaxInfo.Structure.builder(structureClass)
-				.origin(getSyntaxOrigin(structureClass))
-				.addPatterns(patterns)
-				.entryValidator(entryValidator)
-				.nodeType(nodeType)
-				.build()
+			.origin(getSyntaxOrigin(structureClass))
+			.addPatterns(patterns)
+			.entryValidator(entryValidator)
+			.build()
 		);
 	}
 
-	/**
-	 * @deprecated Use {@link SyntaxRegistry#syntaxes(Key)} with {@link BukkitSyntaxInfos.Event#KEY}.
-	 * Obtain a {@link SyntaxRegistry} through {@link org.skriptlang.skript.addon.SkriptAddon#syntaxRegistry()}.
-	 */
-	@Deprecated(since = "2.14", forRemoval = true)
 	public static @Unmodifiable Collection<SkriptEventInfo<?>> getEvents() {
 		return instance().syntaxRegistry()
-				.syntaxes(BukkitSyntaxInfos.Event.KEY).stream()
-				.map(SyntaxElementInfo::<SkriptEventInfo<SkriptEvent>, SkriptEvent>fromModern)
-				.collect(Collectors.toUnmodifiableList());
+			.syntaxes(BukkitSyntaxInfos.Event.KEY).stream()
+			.map(SyntaxElementInfo::<SkriptEventInfo<SkriptEvent>, SkriptEvent>fromModern)
+			.collect(Collectors.toUnmodifiableList());
 	}
 
-	/**
-	 * @deprecated Use {@link SyntaxRegistry#syntaxes(Key)} with {@link SyntaxRegistry#STRUCTURE}.
-	 * Obtain a {@link SyntaxRegistry} through {@link org.skriptlang.skript.addon.SkriptAddon#syntaxRegistry()}.
-	 */
-	@Deprecated(since = "2.14", forRemoval = true)
 	public static @Unmodifiable List<StructureInfo<? extends Structure>> getStructures() {
 		return instance().syntaxRegistry()
-				.syntaxes(SyntaxRegistry.STRUCTURE).stream()
-				.map(SyntaxElementInfo::<StructureInfo<Structure>, Structure>fromModern)
-				.collect(Collectors.toUnmodifiableList());
+			.syntaxes(SyntaxRegistry.STRUCTURE).stream()
+			.map(SyntaxElementInfo::<StructureInfo<Structure>, Structure>fromModern)
+			.collect(Collectors.toUnmodifiableList());
 	}
 
 	// ================ COMMANDS ================
-
-	/**
-	 * Dispatches a command with calling command events
-	 *
-	 * @param sender
-	 * @param command
-	 * @return Whether the command was run
-	 * @deprecated There is no replacement for this method.
-	 */
-	@Deprecated(since = "2.17", forRemoval = true)
-	public static boolean dispatchCommand(CommandSender sender, String command) {
-		return EffCommand.dispatchCommand(sender, command, new RuntimeErrorProducer() {
-			@Override
-			public @NotNull ErrorSource getErrorSource() {
-				throw new UnsupportedOperationException();
-			}
-			@Override
-			public void error(String message) { }
-			@Override
-			public void error(String message, String highlight) { }
-			@Override
-			public void warning(String message) { }
-			@Override
-			public void warning(String message, String highlight) { }
-		});
-	}
 
 	// ================ LOGGING ================
 
@@ -1871,11 +1147,11 @@ public final class Skript extends JavaPlugin implements Listener {
 	}
 
 	public static boolean debug() {
-		return SkriptLogger.debug() || Skript.testing();
+		return SkriptLogger.debug();
 	}
 
 	public static boolean testing() {
-		return TestMode.ENABLED || TestMode.DEV_MODE;
+		return debug() || Skript.class.desiredAssertionStatus();
 	}
 
 	public static boolean log(final Verbosity minVerb) {
@@ -1948,7 +1224,7 @@ public final class Skript extends JavaPlugin implements Listener {
 		SkriptLogger.log(new LogEntry(SkriptLogger.SEVERE, quality, error));
 	}
 
-	private final static String EXCEPTION_PREFIX = "#!#! ";
+	private final static String EXCEPTION_PREFIX = "| ";
 
 	/**
 	 * Used if something happens that shouldn't happen
@@ -2004,164 +1280,153 @@ public final class Skript extends JavaPlugin implements Listener {
 	 * @param info Description of the error and additional information
 	 * @return an EmptyStacktraceException to throw if code execution should terminate.
 	 */
-	public static EmptyStacktraceException exception(@Nullable Throwable cause, @Nullable Thread thread, @Nullable TriggerItem item, String... info) {
+	public static EmptyStacktraceException exception(@Nullable Throwable cause, final @Nullable Thread thread, final @Nullable TriggerItem item, final String... info) {
 		errored = true;
 
-		// Avoid re-throwing the same exception
+		// Don't send full exception message again, when caught exception (likely) comes from this method
 		if (cause instanceof EmptyStacktraceException) {
 			return new EmptyStacktraceException();
 		}
 
 		// First error: gather plugin package information
 		if (!checkedPlugins) {
-			initializePluginPackages();
+			for (Plugin plugin : Bukkit.getPluginManager().getPlugins()) {
+				if (plugin.getName().equals("Skript")) // Don't track myself!
+					continue;
+
+				PluginDescriptionFile desc = plugin.getDescription();
+				if (desc.getDepend().contains("Skript") || desc.getSoftDepend().contains("Skript")) {
+					// Take actual main class out from the qualified name
+					String[] parts = desc.getMain().split("\\."); // . is special in regexes...
+					StringBuilder name = new StringBuilder(desc.getMain().length());
+					for (int i = 0; i < parts.length - 1; i++) {
+						name.append(parts[i]).append('.');
+					}
+
+					// Put this to map
+					pluginPackages.put(name.toString(), desc);
+					if (Skript.debug())
+						Skript.info("Identified potential addon: " + desc.getFullName() + " (" + name.toString() + ")");
+				}
+			}
+
 			checkedPlugins = true; // No need to do this next time
 		}
 
-		logErrorDetails(cause, info, thread, item);
-		return new EmptyStacktraceException();
-	}
-
-	private static void initializePluginPackages() {
-		for (Plugin plugin : Bukkit.getPluginManager().getPlugins()) {
-			if (plugin.getName().equals("Skript")) // Skip self
-				continue;
-
-			PluginDescriptionFile desc = plugin.getDescription();
-			if (desc.getDepend().contains("Skript") || desc.getSoftDepend().contains("Skript")) {
-				String mainClassPackage = getPackageName(desc.getMain());
-				pluginPackages.put(mainClassPackage, desc);
-				if (Skript.debug()) {
-					Skript.info("Identified potential addon: " + desc.getFullName() + " (" + mainClassPackage + ")");
-				}
-			}
-		}
-	}
-
-	private static String getPackageName(String qualifiedClassName) {
-		int lastDotIndex = qualifiedClassName.lastIndexOf('.');
-		return (lastDotIndex == -1) ? "" : qualifiedClassName.substring(0, lastDotIndex);
-	}
-
-	private static void logErrorDetails(@Nullable Throwable cause, String[] info, @Nullable Thread thread, @Nullable TriggerItem item) {
 		String issuesUrl = "https://github.com/SkriptLang/Skript/issues";
-		String downloadUrl = "https://github.com/SkriptLang/Skript/releases/latest"; //TODO grab this from the update checker
 
 		logEx();
-		logEx("[Skript] Severe Error:");
+		logEx("<skript_minestom_tag> Severe Error:");
 		logEx(info);
 		logEx();
 
-		Set<PluginDescriptionFile> stackPlugins = identifyPluginsInStackTrace(Thread.currentThread().getStackTrace());
+		// Parse something useful out of the stack trace
+		StackTraceElement[] stackTrace = Thread.currentThread().getStackTrace();
+		Set<PluginDescriptionFile> stackPlugins = new HashSet<>();
+		for (StackTraceElement s : stackTrace) { // Look through stack trace
+			for (Entry<String,PluginDescriptionFile> e : pluginPackages.entrySet()) { // Look through plugins
+				if (s.getClassName().contains(e.getKey())) // Hey, is this plugin in that stack trace?
+					stackPlugins.add(e.getValue()); // Yes? Add it to list
+			}
+		}
 
-		logPlatformSupportInfo(issuesUrl, downloadUrl, stackPlugins);
+		SkriptUpdater updater = Skript.getInstance().getUpdater();
+
+		// Check if server platform is supported
+		if (tainted) {
+			logEx("Skript is running with developer command-line options.");
+			logEx("If you are not a developer, consider disabling them.");
+		} else if (getInstance().getDescription().getVersion().contains("nightly")) {
+			logEx("You're running a (buggy) nightly version of Skript.");
+			logEx("If this is not a test server, switch to a more stable release NOW!");
+			logEx("Your players are unlikely to appreciate crashes and/or data loss due to Skript bugs.");
+			logEx("");
+			logEx("Just testing things? Good. Please report this bug, so that we can fix it before a stable release.");
+			logEx("Issue tracker: " + issuesUrl);
+		} else if (!serverPlatform.supported){
+			logEx("Your server platform appears to be unsupported by Skript. It might not work reliably.");
+			logEx("You can report this at " + issuesUrl + ". However, we may be unable to fix the issue.");
+			logEx("It is recommended that you switch to Paper or Spigot, should you encounter more problems.");
+		} else if (updater != null && updater.getReleaseStatus() == ReleaseStatus.OUTDATED) {
+			logEx("You're running outdated version of Skript! Please try updating it NOW; it might fix this.");
+			logEx("Run /sk update check to get a download link to latest Skript!");
+			logEx("You will be given instructions how to report this error if it persists after update.");
+		} else {
+			logEx("Something went horribly wrong with Skript.");
+			logEx("This issue is NOT your fault! You probably can't fix it yourself, either.");
+			if (pluginPackages.isEmpty()) {
+				logEx("You should report it at " + issuesUrl + ". Please copy paste this report there (or use paste service).");
+				logEx("This ensures that your issue is noticed and will be fixed as soon as possible.");
+			} else {
+				logEx("It looks like you are using some plugin(s) that alter how Skript works (addons).");
+				if (stackPlugins.isEmpty()) {
+					logEx("Here is full list of them:");
+					StringBuilder pluginsMessage = new StringBuilder();
+					for (PluginDescriptionFile desc : pluginPackages.values()) {
+						pluginsMessage.append(desc.getFullName());
+						String website = desc.getWebsite();
+						if (website != null && !website.isEmpty()) // Add website if found
+							pluginsMessage.append(" (").append(desc.getWebsite()).append(")");
+
+						pluginsMessage.append(" ");
+					}
+					logEx(pluginsMessage.toString());
+					logEx("We could not identify which of those are specially related, so this might also be Skript issue.");
+				} else {
+					logEx("Following plugins are probably related to this error in some way:");
+					StringBuilder pluginsMessage = new StringBuilder();
+					for (PluginDescriptionFile desc : stackPlugins) {
+						pluginsMessage.append(desc.getName());
+						String website = desc.getWebsite();
+						if (website != null && !website.isEmpty()) // Add website if found
+							pluginsMessage.append(" (").append(desc.getWebsite()).append(")");
+
+						pluginsMessage.append(" ");
+					}
+					logEx(pluginsMessage.toString());
+				}
+
+				logEx("You should try disabling those plugins one by one, trying to find which one causes it.");
+				logEx("If the error doesn't disappear even after disabling all listed plugins, it is probably Skript issue.");
+				logEx("In that case, you will be given instruction on how should you report it.");
+				logEx("On the other hand, if the error disappears when disabling some plugin, report it to author of that plugin.");
+				logEx("Only if the author tells you to do so, report it to Skript's issue tracker.");
+			}
+		}
 
 		logEx();
 		logEx("Stack trace:");
-		logStackTrace(cause);
-
-		logEx();
-		logVersionInfo();
-		logEx();
-		logCurrentState(thread, item);
-		logEx("End of Error.");
-		logEx();
-	}
-
-	private static Set<PluginDescriptionFile> identifyPluginsInStackTrace(StackTraceElement[] stackTrace) {
-		Set<PluginDescriptionFile> stackPlugins = new HashSet<>();
-		for (StackTraceElement element : stackTrace) {
-			pluginPackages.entrySet().stream()
-				.filter(entry -> element.getClassName().startsWith(entry.getKey()))
-				.forEach(entry -> stackPlugins.add(entry.getValue()));
-		}
-		return stackPlugins;
-	}
-
-
-	private static void logPlatformSupportInfo(String issuesUrl, String downloadUrl, Set<PluginDescriptionFile> stackPlugins) {
-		SkriptUpdater updater = Skript.getInstance().getUpdater();
-
-		if (tainted) {
-			logEx("Skript is running with developer command-line options. Consider disabling them if not a developer.");
-		} else if (getInstance().getDescription().getVersion().contains("nightly")) {
-			logEx("You're running a (buggy) nightly version of Skript. If this is not a test server, switch to a stable release.");
-			logEx("Please report this bug to: " + issuesUrl);
-		} else if (!serverPlatform.supported) {
-			String supportedPlatforms = getSupportedPlatforms();
-			logEx("Your server platform appears to be unsupported by Skript. Consider switching to one of the supported platforms (" + supportedPlatforms + ") for better compatibility.");
-		} else if (updater != null && updater.getReleaseStatus() == ReleaseStatus.OUTDATED) {
-			logEx("You're running an outdated version of Skript! Update to the latest version here: " + downloadUrl);
-		} else {
-			logEx("An unexpected error occurred with Skript. This issue is likely not your fault.");
-			logExAddonInfo(issuesUrl, stackPlugins);
-		}
-	}
-
-	private static String getSupportedPlatforms() {
-		return Arrays.stream(ServerPlatform.values())
-			.filter(platform -> platform.supported)
-			.map(ServerPlatform::name)
-			.collect(Collectors.joining(", "));
-	}
-
-	private static void logExAddonInfo(String issuesUrl, Set<PluginDescriptionFile> stackPlugins) {
-		if (pluginPackages.isEmpty()) {
-			logEx("Report the issue: " + issuesUrl);
-		} else {
-			logEx("You are using some plugins that alter how Skript works (addons).");
-			if (stackPlugins.isEmpty()) {
-				logEx("Full list of addons:");
-				pluginPackages.values().forEach(desc -> logEx(getPluginDescription(desc)));
-				logEx("We could not identify related addons, it might also be a Skript issue.");
-			} else {
-				logEx("The following plugins are likely related to this error:");
-				stackPlugins.forEach(desc -> logEx(getPluginDescription(desc)));
-			}
-			logEx("Try temporarily removing the listed plugins one by one to identify the cause.");
-			logEx("If removing a plugin resolves the issue, please report the problem to the plugin developer.");
-		}
-	}
-
-	private static String getPluginDescription(PluginDescriptionFile desc) {
-		String website = desc.getWebsite();
-		return desc.getFullName() + (website != null && !website.isEmpty() ? " (" + website + ")" : "");
-	}
-
-	private static void logStackTrace(@Nullable Throwable cause) {
 		if (cause == null || cause.getStackTrace().length == 0) {
-			logEx("Warning: no/empty exception given, dumping current stack trace instead");
-			cause = new Exception("EmptyStacktraceException cause");
+			logEx("  warning: no/empty exception given, dumping current stack trace instead");
+			cause = new Exception(cause);
 		}
+		boolean first = true;
 		while (cause != null) {
-			logEx((cause == null ? "" : "Caused by: ") + cause.toString());
-			for (StackTraceElement element : cause.getStackTrace()) {
-				logEx("    at " + element.toString());
-			}
+			logEx((first ? "" : "Caused by: ") + cause.toString());
+			for (final StackTraceElement e : cause.getStackTrace())
+				logEx("    at " + e.toString());
 			cause = cause.getCause();
+			first = false;
 		}
-	}
 
-	private static void logVersionInfo() {
-		SkriptUpdater updater = Skript.getInstance().getUpdater();
+		logEx();
+		logEx("Version Information:");
 		if (updater != null) {
 			ReleaseStatus status = updater.getReleaseStatus();
-			logEx("Skript: " + getVersion() + " (" + status.toString() + ")");
+			logEx("  Skript: " + getVersion() + (status == ReleaseStatus.LATEST ? " (latest)"
+					: status == ReleaseStatus.OUTDATED ? " (OUTDATED)"
+					: status == ReleaseStatus.CUSTOM ? " (custom version)" : ""));
 			ReleaseManifest current = updater.getCurrentRelease();
 			logEx("    Flavor: " + current.flavor);
 			logEx("    Date: " + current.date);
 		} else {
-			logEx("Skript: " + getVersion() + " (unknown; likely custom)");
+			logEx("  Skript: " + getVersion() + " (unknown; likely custom)");
 		}
-		logEx("Bukkit: " + Bukkit.getBukkitVersion());
-		logEx("Minecraft: " + getMinecraftVersion());
-		logEx("Java: " + System.getProperty("java.version") + " (" + System.getProperty("java.vm.name") + " " + System.getProperty("java.vm.version") + ")");
-		logEx("OS: " + System.getProperty("os.name") + " " + System.getProperty("os.arch") + " " + System.getProperty("os.version"));
+		logEx("  Java: " + System.getProperty("java.version") + " (" + System.getProperty("java.vm.name") + " " + System.getProperty("java.vm.version") + ")");
+		logEx("  OS: " + System.getProperty("os.name") + " " + System.getProperty("os.arch") + " " + System.getProperty("os.version"));
 		logEx();
 		logEx("Server platform: " + serverPlatform.name + (serverPlatform.supported ? "" : " (unsupported)"));
-	}
-
-	private static void logCurrentState(@Nullable Thread thread, @Nullable TriggerItem item) {
+		logEx();
 		logEx("Current node: " + SkriptLogger.getNode());
 		logEx("Current item: " + (item == null ? "null" : item.toString(null, true)));
 		if (item != null && item.getTrigger() != null) {
@@ -2169,55 +1434,30 @@ public final class Skript extends JavaPlugin implements Listener {
 			Script script = trigger.getScript();
 			logEx("Current trigger: " + trigger.toString(null, true) + " (" + (script == null ? "null" : script.getConfig().getFileName()) + ", line " + trigger.getLineNumber() + ")");
 		}
+		logEx();
 		logEx("Thread: " + (thread == null ? Thread.currentThread() : thread).getName());
+		logEx();
 		logEx("Language: " + Language.getName());
-		logEx("Link parse mode: " + TextComponentParser.instance().linkParseMode());
+		logEx();
+		logEx("End of Error.");
+		logEx();
+
+		return new EmptyStacktraceException();
 	}
 
 	static void logEx() {
-		SkriptLogger.LOGGER.severe(EXCEPTION_PREFIX);
+		LoggerUtils.log(SkriptLogger.LOGGER, Level.SEVERE, EXCEPTION_PREFIX);
 	}
 
 	static void logEx(final String... lines) {
 		for (final String line : lines)
-			SkriptLogger.LOGGER.severe(EXCEPTION_PREFIX + line);
+			LoggerUtils.log(SkriptLogger.LOGGER, Level.SEVERE, EXCEPTION_PREFIX + line);
 	}
 
 	private static final Message SKRIPT_PREFIX_MESSAGE = new Message("skript.prefix");
 
 	public static String getSkriptPrefix() {
-		return SKRIPT_PREFIX_MESSAGE.getValueOrDefault("<grey>[<gold>Skript<grey>] <reset>");
-	}
-
-	public static void info(final CommandSender sender, final String info) {
-		sender.sendMessage(TextComponentParser.instance().parseSafe(getSkriptPrefix() + info));
-	}
-
-	/**
-	 * @param message
-	 * @param permission
-	 * @see #adminBroadcast(String)
-	 */
-	public static void broadcast(final String message, final String permission) {
-		Bukkit.broadcast(TextComponentParser.instance().parseSafe(getSkriptPrefix() + message), permission);
-	}
-
-	public static void adminBroadcast(final String message) {
-		broadcast(message, "skript.admin");
-	}
-
-	/**
-	 * Similar to {@link #info(CommandSender, String)} but no [Skript] prefix is added.
-	 *
-	 * @param sender
-	 * @param info
-	 */
-	public static void message(final CommandSender sender, final String info) {
-		sender.sendMessage(TextComponentParser.instance().parseSafe(info));
-	}
-
-	public static void error(final CommandSender sender, final String error) {
-		sender.sendMessage(TextComponentParser.instance().parseSafe(getSkriptPrefix() + "<dark_red>" + error));
+		return SKRIPT_PREFIX_MESSAGE.getValueOrDefault("<skript_minestom_tag> <reset>");
 	}
 
 	/**

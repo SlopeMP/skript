@@ -8,7 +8,6 @@ import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 import org.skriptlang.skript.addon.SkriptAddon;
 import org.skriptlang.skript.common.function.Parameter.Modifier;
-import org.skriptlang.skript.common.function.Parameter.Modifier.RangedModifier;
 
 import java.lang.reflect.Array;
 import java.util.*;
@@ -17,7 +16,7 @@ import java.util.function.Function;
 final class DefaultFunctionImpl<T> extends ch.njol.skript.lang.function.Function<T> implements DefaultFunction<T> {
 
 	private final SkriptAddon source;
-	private final SequencedMap<String, Parameter<?>> parameters;
+	private final Parameter<?>[] parameters;
 	private final Function<FunctionArguments, T> execute;
 
 	private final List<String> description;
@@ -27,16 +26,15 @@ final class DefaultFunctionImpl<T> extends ch.njol.skript.lang.function.Function
 	private final List<String> requires;
 
 	DefaultFunctionImpl(
-			SkriptAddon source,
-			String name,
-			SequencedMap<String, Parameter<?>> parameters,
-			Class<T> returnType, boolean single,
-			@Nullable ch.njol.skript.util.Contract contract,
-			Function<FunctionArguments, T> execute,
-			String[] description, String[] since, String[] examples,
-			String[] keywords, String[] requires
+		SkriptAddon source,
+		String name, Parameter<?>[] parameters,
+		Class<T> returnType, boolean single,
+		@Nullable ch.njol.skript.util.Contract contract,
+		Function<FunctionArguments, T> execute,
+		String[] description, String[] since, String[] examples,
+		String[] keywords, String[] requires
 	) {
-		super(new Signature<>(null, name, parameters.values().toArray(new Parameter[0]), returnType, single, contract));
+		super(new Signature<>(null, name, parameters, returnType, single, contract));
 
 		Preconditions.checkNotNull(source, "source cannot be null");
 		Preconditions.checkNotNull(name, "name cannot be null");
@@ -58,11 +56,10 @@ final class DefaultFunctionImpl<T> extends ch.njol.skript.lang.function.Function
 	public T @Nullable [] execute(FunctionEvent<?> event, Object[][] params) {
 		Map<String, Object> args = new LinkedHashMap<>();
 
-		int length = Math.min(parameters.size(), params.length);
-		Parameter<?>[] arrayParams = parameters.values().toArray(new Parameter[0]);
+		int length = Math.min(parameters.length, params.length);
 		for (int i = 0; i < length; i++) {
 			Object[] arg = params[i];
-			Parameter<?> parameter = arrayParams[i];
+			Parameter<?> parameter = parameters[i];
 
 			if (arg == null || arg.length == 0) {
 				if (parameter.hasModifier(Modifier.OPTIONAL)) {
@@ -72,28 +69,16 @@ final class DefaultFunctionImpl<T> extends ch.njol.skript.lang.function.Function
 				}
 			}
 
-			if (parameter.hasModifier(Modifier.RANGED)) {
-				RangedModifier<?> range = parameter.getModifier(RangedModifier.class);
-				if (!range.inRange(arg)) {
-					return null;
-				}
-			}
-
-			// check parameter plurality before arg length, since plural params accept arrays of length 1
-			if (parameter.isSingle()) {
-				if (arg.length != 1) {
-					return null;
-				}
-
+			if (arg.length == 1 || parameter.single()) {
 				assert parameter.type().isAssignableFrom(arg[0].getClass())
-						: "argument type %s does not match parameter type %s".formatted(parameter.type().getSimpleName(),
-						arg[0].getClass().getSimpleName());
+					: "argument type %s does not match parameter type %s".formatted(parameter.type().getSimpleName(),
+					arg[0].getClass().getSimpleName());
 
 				args.put(parameter.name(), arg[0]);
 			} else {
 				assert parameter.type().isAssignableFrom(arg.getClass())
-						: "argument type %s does not match parameter type %s".formatted(parameter.type().getSimpleName(),
-						arg.getClass().getSimpleName());
+					: "argument type %s does not match parameter type %s".formatted(parameter.type().getSimpleName(),
+					arg.getClass().getSimpleName());
 
 				args.put(parameter.name(), arg);
 			}
@@ -113,27 +98,6 @@ final class DefaultFunctionImpl<T> extends ch.njol.skript.lang.function.Function
 			array[0] = result;
 			return array;
 		}
-	}
-
-	@Override
-	public T execute(@NotNull FunctionEvent<?> event, @NotNull FunctionArguments arguments) {
-		for (String name : arguments.names()) {
-			Parameter<?> parameter = parameters.get(name);
-			Object value = arguments.get(name);
-
-			if (value == null && !parameter.hasModifier(Modifier.OPTIONAL)) {
-				return null;
-			}
-
-			if (parameter.hasModifier(Modifier.RANGED)) {
-				RangedModifier<?> range = parameter.getModifier(RangedModifier.class);
-				if (!range.inRange(value)) {
-					return null;
-				}
-			}
-		}
-
-		return execute.apply(arguments);
 	}
 
 	@Override
@@ -186,7 +150,7 @@ final class DefaultFunctionImpl<T> extends ch.njol.skript.lang.function.Function
 		private final SkriptAddon source;
 		private final String name;
 		private final Class<T> returnType;
-		private final SequencedMap<String, Parameter<?>> parameters = new LinkedHashMap<>();
+		private final Map<String, DefaultParameter<?>> parameters = new LinkedHashMap<>();
 
 		private ch.njol.skript.util.Contract contract = null;
 
@@ -252,8 +216,8 @@ final class DefaultFunctionImpl<T> extends ch.njol.skript.lang.function.Function
 
 		@Override
 		public Builder<T> requires(@NotNull String @NotNull ... requires) {
-			Preconditions.checkNotNull(requires, "requires cannot be null");
-			checkNotNull(requires, "requires contents cannot be null");
+			Preconditions.checkNotNull(keywords, "requires cannot be null");
+			checkNotNull(keywords, "requires contents cannot be null");
 
 			this.requires = requires;
 			return this;
@@ -272,9 +236,9 @@ final class DefaultFunctionImpl<T> extends ch.njol.skript.lang.function.Function
 		public DefaultFunction<T> build(@NotNull Function<FunctionArguments, T> execute) {
 			Preconditions.checkNotNull(execute, "execute cannot be null");
 
-			return new DefaultFunctionImpl<>(source, name, parameters,
-					returnType, !returnType.isArray(), contract, execute,
-					description, since, examples, keywords, requires);
+			return new DefaultFunctionImpl<>(source, name, parameters.values().toArray(new Parameter[0]),
+				returnType, !returnType.isArray(), contract, execute,
+				description, since, examples, keywords, requires);
 		}
 
 		/**
@@ -299,16 +263,12 @@ final class DefaultFunctionImpl<T> extends ch.njol.skript.lang.function.Function
 	 * @param <T> The type.
 	 */
 	record DefaultParameter<T>(String name, Class<T> type, Set<Modifier> modifiers)
-			implements Parameter<T> {
+		implements Parameter<T> {
 
 		DefaultParameter(String name, Class<T> type, Modifier... modifiers) {
 			this(name, type, Set.of(modifiers));
 		}
 
-		@Override
-		public @NotNull String toString() {
-			return toFormattedString();
-		}
 	}
 
 }

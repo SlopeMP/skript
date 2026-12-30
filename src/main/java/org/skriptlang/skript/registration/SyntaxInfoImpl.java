@@ -10,12 +10,7 @@ import org.skriptlang.skript.docs.Origin;
 import org.skriptlang.skript.util.ClassUtils;
 import org.skriptlang.skript.util.Priority;
 
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.Collections;
-import java.util.List;
-import java.util.Objects;
-import java.util.SequencedCollection;
+import java.util.*;
 import java.util.function.Supplier;
 
 class SyntaxInfoImpl<T extends SyntaxElement> implements SyntaxInfo<T> {
@@ -57,10 +52,10 @@ class SyntaxInfoImpl<T extends SyntaxElement> implements SyntaxInfo<T> {
 		SequencedCollection<String> patterns, @Nullable Priority priority
 	) {
 		Preconditions.checkArgument(supplier != null || ClassUtils.isNormalClass(type),
-				"Failed to register a syntax info for '" + type.getName() + "'."
+			"Failed to register a syntax info for '" + type.getName() + "'."
 				+ " Element classes must be a normal type unless a supplier is provided.");
 		Preconditions.checkArgument(!patterns.isEmpty(),
-				"Failed to register a syntax info for '" + type.getName() + "'."
+			"Failed to register a syntax info for '" + type.getName() + "'."
 				+ " There must be at least one pattern.");
 		this.origin = origin;
 		this.type = type;
@@ -127,8 +122,8 @@ class SyntaxInfoImpl<T extends SyntaxElement> implements SyntaxInfo<T> {
 		}
 		// compare known data
 		return type() == info.type() &&
-				Objects.equals(patterns(), info.patterns()) &&
-				Objects.equals(priority(), info.priority());
+			Objects.equals(patterns(), info.patterns()) &&
+			Objects.equals(priority(), info.priority());
 	}
 
 	@Override
@@ -139,11 +134,11 @@ class SyntaxInfoImpl<T extends SyntaxElement> implements SyntaxInfo<T> {
 	@Override
 	public String toString() {
 		return MoreObjects.toStringHelper(this)
-				.add("origin", origin())
-				.add("type", type())
-				.add("patterns", patterns())
-				.add("priority", priority())
-				.toString();
+			.add("origin", origin())
+			.add("type", type())
+			.add("patterns", patterns())
+			.add("priority", priority())
+			.toString();
 	}
 
 	@SuppressWarnings("unchecked")

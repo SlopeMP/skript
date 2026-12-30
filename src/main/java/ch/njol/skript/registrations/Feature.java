@@ -1,13 +1,12 @@
 package ch.njol.skript.registrations;
 
+import ch.njol.skript.SkriptAddon;
 import ch.njol.skript.doc.Documentable;
 import ch.njol.skript.patterns.PatternCompiler;
 import ch.njol.skript.patterns.SkriptPattern;
 import com.google.common.base.Preconditions;
-import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
-import org.skriptlang.skript.addon.SkriptAddon;
 import org.skriptlang.skript.lang.experiment.Experiment;
 import org.skriptlang.skript.lang.experiment.ExperimentRegistry;
 import org.skriptlang.skript.lang.experiment.LifeCycle;
@@ -19,7 +18,7 @@ import java.util.List;
  */
 public enum Feature implements Experiment, Documentable {
 
-	EXAMPLES("examples",
+	/*EXAMPLES("examples",
 		"Examples",
 		"""
 		A section used to provide examples inside code.
@@ -109,7 +108,7 @@ public enum Feature implements Experiment, Documentable {
 		```
 		""",
 		LifeCycle.EXPERIMENTAL,
-		"error catching [section]"),
+		"error catching [section]"),*/
 	TYPE_HINTS("type hints",
 		"Type Hints",
 		"""
@@ -139,7 +138,7 @@ public enum Feature implements Experiment, Documentable {
 		""",
 		LifeCycle.EXPERIMENTAL,
 		"[local variable] type hints"),
-	DAMAGE_SOURCE("damage source",
+	/*DAMAGE_SOURCE("damage source",
 		"Damage Sources",
 		"""
 		Damage sources are a more advanced and detailed version of damage causes. \
@@ -159,7 +158,7 @@ public enum Feature implements Experiment, Documentable {
 		
 		For more details about the syntax, visit damage source on our documentation website.
 		""",
-		LifeCycle.MAINSTREAM,
+		LifeCycle.EXPERIMENTAL,
 		"damage source[s]"),
 	EQUIPPABLE_COMPONENTS("equippable components", "Equippable Components",
 		"""
@@ -183,7 +182,7 @@ public enum Feature implements Experiment, Documentable {
 		set the equippable component of {_item} to {_component}
 		```
 		""",
-		LifeCycle.EXPERIMENTAL, "equippable components");
+		LifeCycle.EXPERIMENTAL, "equippable components")*/;
 
 	private final String displayName;
 	private final String codeName;
@@ -209,7 +208,6 @@ public enum Feature implements Experiment, Documentable {
 		};
 	}
 
-	@ApiStatus.Internal
 	public static void registerAll(SkriptAddon addon, ExperimentRegistry manager) {
 		for (Feature value : values()) {
 			manager.register(addon, value);

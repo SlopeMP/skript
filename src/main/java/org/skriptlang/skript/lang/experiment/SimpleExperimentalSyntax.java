@@ -1,9 +1,5 @@
 package org.skriptlang.skript.lang.experiment;
 
-import org.skriptlang.skript.lang.experiment.ExperimentData;
-import org.skriptlang.skript.lang.experiment.ExperimentSet;
-import org.skriptlang.skript.lang.experiment.ExperimentalSyntax;
-
 /**
  * An {@link ExperimentalSyntax} utilizing {@link ExperimentData} to ensure the set requirements are met.
  */

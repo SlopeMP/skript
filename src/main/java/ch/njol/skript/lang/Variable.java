@@ -14,21 +14,18 @@ import ch.njol.skript.registrations.Classes;
 import ch.njol.skript.structures.StructVariables.DefaultVariables;
 import ch.njol.skript.util.StringMode;
 import ch.njol.skript.util.Utils;
-import com.google.common.base.Preconditions;
-import org.skriptlang.skript.util.IndexTrackingTreeMap;
 import ch.njol.skript.variables.Variables;
 import ch.njol.util.Kleenean;
 import ch.njol.util.Pair;
 import ch.njol.util.StringUtils;
 import ch.njol.util.coll.CollectionUtils;
 import ch.njol.util.coll.iterator.SingleItemIterator;
+import com.google.common.base.Preconditions;
 import com.google.common.collect.Iterators;
 import org.apache.commons.lang3.ArrayUtils;
-import org.bukkit.Bukkit;
-import org.bukkit.entity.Player;
 import org.bukkit.event.Event;
+import org.eclipse.jdt.annotation.Nullable;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 import org.skriptlang.skript.lang.arithmetic.Arithmetics;
 import org.skriptlang.skript.lang.arithmetic.OperationInfo;
 import org.skriptlang.skript.lang.arithmetic.Operator;
@@ -37,6 +34,7 @@ import org.skriptlang.skript.lang.comparator.Relation;
 import org.skriptlang.skript.lang.converter.Converters;
 import org.skriptlang.skript.lang.script.Script;
 import org.skriptlang.skript.lang.script.ScriptWarning;
+import org.skriptlang.skript.util.IndexTrackingTreeMap;
 
 import java.lang.reflect.Array;
 import java.util.*;
@@ -158,9 +156,7 @@ public class Variable<T> implements Expression<T>, KeyReceiverExpression<T>, Key
 			if (printErrors) {
 				ParserInstance parser = ParserInstance.get();
 				Script currentScript = parser.isActive() ? parser.getCurrentScript() : null;
-				if (!(currentScript != null && currentScript.suppressesWarning(ScriptWarning.VARIABLE_CONTAINS_COLON))
-					&& !SkriptConfig.disableColonInVariableWarnings.value()
-				) {
+				if (currentScript != null) {
 					Skript.warning("If you meant to make the variable {" + name + "} a list, its name should contain '"
 						+ SEPARATOR + "'. Having a single '" + SINGLE_SEPARATOR_CHAR + "' does nothing!");
 				}
@@ -239,8 +235,8 @@ public class Variable<T> implements Expression<T>, KeyReceiverExpression<T>, Key
 					infos[i] = Classes.getSuperClassInfo(types[i]);
 				}
 				ClassInfo<?>[] hintInfos = hints.stream()
-						.map(Classes::getSuperClassInfo)
-						.toArray(ClassInfo[]::new);
+					.map(Classes::getSuperClassInfo)
+					.toArray(ClassInfo[]::new);
 				String isTypes = Utils.a(Classes.toString(hintInfos, false));
 				String notTypes = Utils.a(Classes.toString(infos, false));
 				Skript.error("Expected variable '{_" + variableString.toString(null) + "}' to be " + notTypes + ", but it is " + isTypes);
@@ -351,7 +347,7 @@ public class Variable<T> implements Expression<T>, KeyReceiverExpression<T>, Key
 			// prevents e.g. {%expr%} where "%expr%" ends with "::*" from returning a Map
 			if (name.endsWith(Variable.SEPARATOR + "*") != list)
 				return null;
-			Object value = !list ? convertIfOldPlayer(name, local, event, Variables.getVariable(name, event, local)) : Variables.getVariable(name, event, local);
+			Object value = !list ? Variables.findAndRunConverter(name, event, Variables.getVariable(name, event, local), local) : Variables.getVariable(name, event, local);
 			if (value != null)
 				return value;
 
@@ -378,23 +374,6 @@ public class Variable<T> implements Expression<T>, KeyReceiverExpression<T>, Key
 		KeyedValue<?>[] values = listProvider.getValues(event);
 		//noinspection unchecked,rawtypes
 		return KeyedValue.unzip((KeyedValue[]) values).values().toArray();
-	}
-
-	/*
-	 * Workaround for player variables when a player has left and rejoined
-	 * because the player object inside the variable will be a (kinda) dead variable
-	 * as a new player object has been created by the server.
-	 */
-	public static <T> @Nullable T convertIfOldPlayer(String key, boolean local, Event event, @Nullable T object) {
-		if (SkriptConfig.enablePlayerVariableFix.value() && object instanceof Player oldPlayer) {
-			if (!oldPlayer.isValid() && oldPlayer.isOnline()) {
-				Player newPlayer = Bukkit.getPlayer(oldPlayer.getUniqueId());
-				Variables.setVariable(key, newPlayer, event, local);
-				//noinspection unchecked
-				return (T) newPlayer;
-			}
-		}
-		return object;
 	}
 
 	@Override
@@ -844,8 +823,7 @@ public class Variable<T> implements Expression<T>, KeyReceiverExpression<T>, Key
 				} else {
 					value = variable.getValue();
 				}
-
-				value = convertIfOldPlayer(name + variable.getKey(), local, event, value);
+				value = Variables.findAndRunConverter(name + variable.getKey(), event, value, local);
 				if (value != null)
 					keyedValues.add(new KeyedValue<>(variable.getKey(), value));
 			}
@@ -889,7 +867,7 @@ public class Variable<T> implements Expression<T>, KeyReceiverExpression<T>, Key
 					value = entry.getValue();
 				}
 
-				value = convertIfOldPlayer(absoluteKey, local, event, value);
+				value = Variables.findAndRunConverter(absoluteKey, event, value, local);
 				if (value != null)
 					values.add(new KeyedValue<>(relativeKey, value));
 			}

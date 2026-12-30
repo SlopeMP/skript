@@ -3,14 +3,12 @@ package org.skriptlang.skript.bukkit.lang.eventvalue;
 import ch.njol.skript.classes.Changer.ChangeMode;
 import org.bukkit.event.Event;
 import org.jetbrains.annotations.Nullable;
-import org.jetbrains.annotations.Unmodifiable;
 import org.skriptlang.skript.lang.converter.Converter;
 import org.skriptlang.skript.lang.converter.Converters;
 
 import java.lang.reflect.Array;
-import java.util.Collection;
+import java.util.Arrays;
 import java.util.Optional;
-import java.util.SequencedCollection;
 
 /**
  * An {@link EventValue} that is a converted version of another event value.
@@ -57,7 +55,7 @@ record ConvertedEventValue<SourceEvent extends Event, ConvertedEvent extends Eve
 	 * otherwise a new {@link ConvertedEventValue} instance, or {@code null} if no suitable
 	 * converter exists between the source and target value classes.
 	 */
-    public static <SourceEvent extends Event, ConvertedEvent extends Event, SourceValue, ConvertedValue> EventValue<ConvertedEvent, ConvertedValue> newInstance(
+	public static <SourceEvent extends Event, ConvertedEvent extends Event, SourceValue, ConvertedValue> EventValue<ConvertedEvent, ConvertedValue> newInstance(
 		Class<ConvertedEvent> eventClass,
 		Class<ConvertedValue> valueClass,
 		EventValue<SourceEvent, SourceValue> source
@@ -77,6 +75,7 @@ record ConvertedEventValue<SourceEvent extends Event, ConvertedEvent extends Eve
 		);
 	}
 
+	@SuppressWarnings("unchecked")
 	private static <F, T> @Nullable Converter<F, T> getConverter(Class<F> from, Class<T> to) {
 		if (from.isArray() && to.isArray()) {
 			//noinspection rawtypes
@@ -95,7 +94,7 @@ record ConvertedEventValue<SourceEvent extends Event, ConvertedEvent extends Eve
 				return converted;
 			};
 		}
-		//noinspection unchecked
+		if (from.isAssignableFrom(to)) return value -> to.isInstance(value) ? (T) value : null;
 		return to.isAssignableFrom(from) ? value -> (T) value : Converters.getConverter(from, to);
 	}
 
@@ -126,7 +125,7 @@ record ConvertedEventValue<SourceEvent extends Event, ConvertedEvent extends Eve
 	}
 
 	@Override
-	public @Unmodifiable SequencedCollection<String> patterns() {
+	public String @Nullable [] patterns() {
 		return source.patterns();
 	}
 
@@ -165,6 +164,10 @@ record ConvertedEventValue<SourceEvent extends Event, ConvertedEvent extends Eve
 		return source.changer(mode).map(changer -> (event, value) -> {
 			if (!source.eventClass().isAssignableFrom(event.getClass()))
 				return;
+			if (changer instanceof EventValue.NoValueChanger) {
+				changer.change(source.eventClass().cast(event), null);
+				return;
+			}
 			if (reverseConverter == null)
 				return;
 			SourceValue sourceValue = reverseConverter.convert(value);
@@ -179,26 +182,19 @@ record ConvertedEventValue<SourceEvent extends Event, ConvertedEvent extends Eve
 	}
 
 	@Override
-	public @Unmodifiable Collection<Class<? extends ConvertedEvent>> excludedEvents() {
-		//noinspection unchecked,rawtypes
-		return (Collection) source.excludedEvents().stream()
+	public Class<? extends ConvertedEvent> @Nullable [] excludedEvents() {
+		Class<? extends SourceEvent>[] excludedEvents = source.excludedEvents();
+		if (excludedEvents == null)
+			return null;
+		//noinspection unchecked
+		return Arrays.stream(excludedEvents)
 			.filter(eventClass::isAssignableFrom)
-			.toList();
+			.toArray(Class[]::new);
 	}
 
 	@Override
 	public @Nullable String excludedErrorMessage() {
 		return source.excludedErrorMessage();
-	}
-
-	@Override
-	public boolean contextDependent() {
-		return source.contextDependent();
-	}
-
-	@Override
-	public boolean matches(EventValue<?, ?> eventValue) {
-		return matches(eventValue.eventClass(), eventValue.valueClass(), eventValue.patterns());
 	}
 
 	@Override

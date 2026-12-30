@@ -10,17 +10,20 @@ import ch.njol.skript.doc.Since;
 import ch.njol.skript.lang.*;
 import ch.njol.skript.lang.SkriptParser.ParseResult;
 import ch.njol.skript.lang.util.ContainerExpression;
-import ch.njol.skript.registrations.Feature;
 import ch.njol.skript.util.Container;
 import ch.njol.skript.util.Container.ContainerType;
 import ch.njol.skript.util.LiteralUtils;
 import ch.njol.util.Kleenean;
+import com.google.common.collect.MapMaker;
 import com.google.common.collect.PeekingIterator;
 import org.bukkit.event.Event;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.UnknownNullability;
 
-import java.util.*;
+import java.util.Collections;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Map;
 
 @Name("Loop")
 @Description({
@@ -79,7 +82,22 @@ public class SecLoop extends LoopSection {
 
 	protected @UnknownNullability Expression<?> expression;
 
-	private final Map<Event, RunState> states = new WeakHashMap<>();
+	private final transient Map<Event, Object> current = new MapMaker()
+		.concurrencyLevel(8)
+		.weakKeys()
+		.makeMap();
+	private final transient Map<Event, Iterator<?>> iteratorMap = new MapMaker()
+		.concurrencyLevel(8)
+		.weakKeys()
+		.makeMap();
+	private final transient Map<Event, Object> previous = new MapMaker()
+		.concurrencyLevel(8)
+		.weakKeys()
+		.makeMap();
+	private final transient Map<Event, Object> next = new MapMaker()
+		.concurrencyLevel(8)
+		.weakKeys()
+		.makeMap();
 
 	protected @Nullable TriggerItem actualNext;
 	private boolean guaranteedToLoop;
@@ -90,11 +108,11 @@ public class SecLoop extends LoopSection {
 	@Override
 	@SuppressWarnings("unchecked")
 	public boolean init(Expression<?>[] exprs,
-						int matchedPattern,
-						Kleenean isDelayed,
-						ParseResult parseResult,
-						SectionNode sectionNode,
-						List<TriggerItem> triggerItems) {
+	                    int matchedPattern,
+	                    Kleenean isDelayed,
+	                    ParseResult parseResult,
+	                    SectionNode sectionNode,
+	                    List<TriggerItem> triggerItems) {
 		this.expression = LiteralUtils.defendExpression(exprs[0]);
 		if (!LiteralUtils.canInitSafely(expression)) {
 			Skript.error("Can't understand this loop: '" + parseResult.expr.substring(5) + "'");
@@ -108,12 +126,7 @@ public class SecLoop extends LoopSection {
 			this.expression = new ContainerExpression((Expression<? extends Container<?>>) expression, type.value());
 		}
 
-		if (this.getParser().hasExperiment(Feature.QUEUES) // Todo: change this if other iterable things are added
-			&& expression.isSingle()
-			&& (expression instanceof Variable<?> || expression.canReturn(Iterable.class))) {
-			// Some expressions return one thing but are potentially iterable anyway, e.g. queues
-			this.iterableSingle = true;
-		} else if (expression.isSingle()) {
+		if (expression.isSingle()) {
 			Skript.error("Can't loop '" + expression + "' because it's only a single value");
 			return false;
 		}
@@ -129,8 +142,7 @@ public class SecLoop extends LoopSection {
 
 	@Override
 	protected @Nullable TriggerItem walk(Event event) {
-		RunState state = states.get(event);
-		Iterator<?> iter = state != null ? state.iterator : null;
+		Iterator<?> iter = iteratorMap.get(event);
 		if (iter == null) {
 			if (iterableSingle) {
 				Object value = expression.getSingle(event);
@@ -147,53 +159,33 @@ public class SecLoop extends LoopSection {
 					? ((KeyedIterableExpression<?>) expression).keyedIterator(event)
 					: expression.iterator(event);
 				if (iter != null && iter.hasNext()) {
-					if (state == null) {
-						state = new RunState();
-						states.put(event, state);
-					}
-					state.iterator = iter;
+					iteratorMap.put(event, iter);
 				} else {
 					iter = null;
 				}
 			}
 		}
 
-		Object nextValue = state != null ? state.next : null;
+		Object nextValue = next.get(event);
 		if (iter == null || (!iter.hasNext() && nextValue == null)) {
 			exit(event);
 			debug(event, false);
 			return actualNext;
 		} else {
-			// only iterableSingle loops get here without a state, as they don't keep their iterator
-			if (state == null) {
-				state = new RunState();
-				states.put(event, state);
-			}
-			state.previous = state.current;
+			if (current.containsKey(event)) previous.put(event, current.get(event));
 			if (nextValue != null) {
-				advance(state, event, nextValue);
-				state.next = null;
+				this.store(event, nextValue);
+				next.remove(event);
 			} else if (iter.hasNext()) {
-				advance(state, event, iter.next());
+				this.store(event, iter.next());
 			}
 			return walk(event, true);
 		}
 	}
 
-	private void advance(RunState state, Event event, Object value) {
-		state.current = value;
-		state.counter++;
-		this.store(event, value);
-	}
-
-	/**
-	 * Called for each element, after it has become the current loop-value and the loop counter has been incremented.
-	 * Subclasses can override this to expose the element elsewhere, e.g. in variables.
-	 *
-	 * @param event the event the loop is running in
-	 * @param next the new current element
-	 */
 	protected void store(Event event, Object next) {
+		this.current.put(event, next);
+		this.currentLoopCounter.put(event, (currentLoopCounter.getOrDefault(event, 0L)) + 1);
 	}
 
 	@Override
@@ -207,37 +199,28 @@ public class SecLoop extends LoopSection {
 	}
 
 	public @Nullable Object getCurrent(Event event) {
-		RunState state = states.get(event);
-		return state != null ? state.current : null;
+		return current.get(event);
 	}
 
 	public @Nullable Object getNext(Event event) {
 		if (!loopPeeking)
 			return null;
-		RunState state = states.get(event);
-		if (state == null)
-			return null;
-		if (state.next != null) {
-			return state.next;
+		Object nextValue = next.get(event);
+		if (nextValue != null) {
+			return nextValue;
 		}
-		Iterator<?> iter = state.iterator;
+		Iterator<?> iter = iteratorMap.get(event);
 		if (iter == null || !iter.hasNext())
 			return null;
 		if (iter instanceof PeekingIterator<?> peekingIterator)
 			return peekingIterator.peek();
-		state.next = iter.next();
-		return state.next;
+		nextValue = iter.next();
+		next.put(event, nextValue);
+		return nextValue;
 	}
 
 	public @Nullable Object getPrevious(Event event) {
-		RunState state = states.get(event);
-		return state != null ? state.previous : null;
-	}
-
-	@Override
-	public long getLoopCounter(Event event) {
-		RunState state = states.get(event);
-		return state != null ? state.counter : 1L;
+		return previous.get(event);
 	}
 
 	public Expression<?> getLoopedExpression() {
@@ -269,7 +252,10 @@ public class SecLoop extends LoopSection {
 
 	@Override
 	public void exit(Event event) {
-		states.remove(event);
+		iteratorMap.remove(event);
+		previous.remove(event);
+		current.remove(event);
+		next.remove(event);
 		super.exit(event);
 	}
 
@@ -307,20 +293,6 @@ public class SecLoop extends LoopSection {
 
 	public Expression<?> getExpression() {
 		return expression;
-	}
-
-	/**
-	 * Everything one run of this loop keeps between iterations, for one event.
-	 */
-	private static final class RunState {
-
-		// null for iterableSingle loops, which create a new iterator each iteration
-		@Nullable Iterator<?> iterator;
-		@Nullable Object previous;
-		@Nullable Object current;
-		@Nullable Object next;
-		long counter;
-
 	}
 
 }

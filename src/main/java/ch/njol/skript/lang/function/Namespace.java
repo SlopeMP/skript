@@ -11,7 +11,7 @@ import java.util.Objects;
  * Contains a set of functions.
  */
 public class Namespace {
-	
+
 	/**
 	 * Origin of functions in namespace.
 	 */
@@ -20,18 +20,18 @@ public class Namespace {
 		 * Functions implemented in Java.
 		 */
 		JAVA,
-		
+
 		/**
 		 * Script functions.
 		 */
 		SCRIPT
 	}
-	
+
 	/**
 	 * Key to a namespace.
 	 */
 	public static class Key {
-		
+
 		private final Origin origin;
 
 		private final @Nullable String scriptName;
@@ -41,7 +41,7 @@ public class Namespace {
 			this.origin = origin;
 			this.scriptName = scriptName;
 		}
-		
+
 		public Origin getOrigin() {
 			return origin;
 		}
@@ -121,7 +121,7 @@ public class Namespace {
 			return getName().equals(info.getName());
 		}
 	}
-	
+
 	/**
 	 * Signatures of known functions.
 	 */
@@ -147,20 +147,20 @@ public class Namespace {
 	}
 
 	public void addSignature(Signature<?> sign) {
-		Info info = new Info(sign.getName(), sign.isLocal());
+		Info info = new Info(sign.getName(), sign.local);
 		if (signatures.containsKey(info))
 			throw new IllegalArgumentException("function name already used");
 		signatures.put(info, sign);
 	}
 
 	public boolean removeSignature(Signature<?> sign) {
-		Info info = new Info(sign.getName(), sign.isLocal());
+		Info info = new Info(sign.getName(), sign.local);
 		if (signatures.get(info) != sign)
 			return false;
 		signatures.remove(info);
 		return true;
 	}
-	
+
 	@SuppressWarnings("null")
 	public Collection<Signature<?>> getSignatures() {
 		return signatures.values();
@@ -176,7 +176,7 @@ public class Namespace {
 	}
 
 	public void addFunction(Function<?> func) {
-		Info info = new Info(func.getName(), func.getSignature().isLocal());
+		Info info = new Info(func.getName(), func.getSignature().local);
 		assert signatures.containsKey(info) : "missing signature for function";
 		functions.put(info, func);
 	}

@@ -3,26 +3,23 @@ package ch.njol.skript.lang.function;
 import ch.njol.skript.ScriptLoader;
 import ch.njol.skript.lang.Expression;
 import ch.njol.skript.lang.ExpressionList;
-import ch.njol.skript.lang.util.common.AnyNamed;
 import ch.njol.skript.registrations.Classes;
 import ch.njol.skript.util.Contract;
-import ch.njol.skript.util.Utils;
 import org.bukkit.event.Event;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.UnknownNullability;
-import org.skriptlang.skript.common.function.Parameter;
 import org.skriptlang.skript.lang.script.Script;
 import org.skriptlang.skript.util.Executable;
 import org.skriptlang.skript.util.Validated;
 
+import java.io.File;
 import java.lang.ref.Reference;
 import java.lang.ref.WeakReference;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
-import java.util.regex.Pattern;
 
 /**
  * A partial reference to a Skript function.
@@ -31,13 +28,7 @@ import java.util.regex.Pattern;
  * @param <Result> The return type of this function, if known.
  */
 public class DynamicFunctionReference<Result>
-	implements Contract, Executable<Event, Result[]>, Validated, AnyNamed {
-
-	/**
-	 * Matches the argument list of a stringified function reference, e.g. the '(1, true)'
-	 * of 'myFunction(1, true)', along with anything following it.
-	 */
-	private static final Pattern ARGUMENTS_PATTERN = Pattern.compile("\\(.*\\).*");
+	implements Contract, Executable<Event, Result[]>, Validated {
 
 	private final @NotNull String name;
 	private final @Nullable Script source;
@@ -52,7 +43,7 @@ public class DynamicFunctionReference<Result>
 		this.function = new WeakReference<>(function);
 		this.name = function.getName();
 		this.signature = function.getSignature();
-		this.source = ScriptLoader.getLoadedScriptFromName(signature.namespace());
+		this.source = sourceOf(signature);
 	}
 
 	public DynamicFunctionReference(@NotNull String name) {
@@ -76,13 +67,7 @@ public class DynamicFunctionReference<Result>
 		this.function = new WeakReference<>(function);
 		if (resolved) {
 			this.signature = function.getSignature();
-			// A local lookup may still fall back to a global function from another script,
-			// so only reuse the provided script when the function actually came from it.
-			if (source != null && source.getConfig().getFileName().equals(signature.namespace())) {
-				this.source = source;
-			} else {
-				this.source = ScriptLoader.getLoadedScriptFromName(signature.namespace());
-			}
+			this.source = sourceOf(signature);
 		} else {
 			this.signature = null;
 			this.source = null;
@@ -93,7 +78,6 @@ public class DynamicFunctionReference<Result>
 		return source;
 	}
 
-	@Override
 	public @NotNull String name() {
 		return name;
 	}
@@ -102,8 +86,8 @@ public class DynamicFunctionReference<Result>
 	public boolean isSingle(Expression<?>... arguments) {
 		if (!resolved)
 			return true;
-		return signature.getContract() != null
-				? signature.getContract().isSingle(arguments)
+		return signature.contract != null
+				? signature.contract.isSingle(arguments)
 				: signature.isSingle();
 	}
 
@@ -111,8 +95,8 @@ public class DynamicFunctionReference<Result>
 	public @Nullable Class<?> getReturnType(Expression<?>... arguments) {
 		if (!resolved)
 			return Object.class;
-		if (signature.getContract() != null)
-			return signature.getContract().getReturnType(arguments);
+		if (signature.contract != null)
+			return signature.contract.getReturnType(arguments);
 		Function<? extends Result> function = this.function.get();
 		if (function != null && function.getReturnType() != null)
 			return function.getReturnType().getC();
@@ -144,12 +128,8 @@ public class DynamicFunctionReference<Result>
 	public boolean valid() {
 		return resolved && validator.valid()
 			&& function.get() != null // function was garbage-collected
-			// Deliberately checks the config rather than calling Script#valid(),
-			// which additionally stats the script file on every call.
-			// We should revisit script validity in general since it's technically fine
-			// for the script to not have a File, but for this case all we care about is whether
-			// the config is still loaded and valid.
-			&& (source == null || source.getConfig().valid());
+			&& (source == null || source.valid());
+		// if our source script has been reloaded our reference was invalidated
 	}
 
 	@Override
@@ -178,35 +158,65 @@ public class DynamicFunctionReference<Result>
 		this.checkedInputs.put(input, null); // failure case
 		if (signature == null)
 			return null;
-		boolean varArgs = signature.getMaxParameters() == 1 && !signature.parameters().getFirst().isSingle();
-		Expression<?>[] inputParameters = input.parameters();
+		boolean varArgs = signature.getMaxParameters() == 1 && !signature.getParameter(0).single;
+		Expression<?>[] parameters = input.parameters();
 		// Too many parameters
-		if (inputParameters.length > signature.getMaxParameters() && !varArgs)
+		if (parameters.length > signature.getMaxParameters() && !varArgs)
 			return null;
 		// Not enough parameters
-		else if (inputParameters.length < signature.getMinParameters())
+		else if (parameters.length < signature.getMinParameters())
 			return null;
-		Expression<?>[] checkedInputParameters = new Expression[inputParameters.length];
+		Expression<?>[] checked = new Expression[parameters.length];
 
 		// Check parameter types
-		for (int i = 0; i < inputParameters.length; i++) {
-			Parameter<?> parameter = signature.parameters().all()[varArgs ? 0 : i];
-
-			Class<?> target = Utils.getComponentType(parameter.type());
+		for (int i = 0; i < parameters.length; i++) {
+			Parameter<?> parameter = signature.parameters[varArgs ? 0 : i];
 			//noinspection unchecked
-			Expression<?> expression = inputParameters[i].getConvertedExpression(target);
+			Expression<?> expression = parameters[i].getConvertedExpression(parameter.type());
 			if (expression == null) {
 				return null;
-			} else if (parameter.isSingle() && !expression.isSingle()) {
+			} else if (parameter.single && !expression.isSingle()) {
 				return null;
 			}
-			checkedInputParameters[i] = expression;
+			checked[i] = expression;
 		}
 
 		// if successful, replace with our known result
-		ExpressionList<?> result = new ExpressionList<>(checkedInputParameters, Object.class, true);
+		ExpressionList<?> result = new ExpressionList<>(checked, Object.class, true);
 		this.checkedInputs.put(input, result);
 		return result;
+	}
+
+	/**
+	 * Validates the inputs (see {@link #validate(Input)}) and evaluates them into
+	 * one array of values per parameter, ready to be passed to {@link #execute(Event, Object...)}.
+	 * Each input is evaluated on its own so a list input fills a single parameter,
+	 * and a function with one list parameter receives every input's values in it.
+	 *
+	 * @param input The inputs to evaluate
+	 * @param event The event to evaluate the inputs in
+	 * @return The arguments, or null if these inputs are not appropriate for the function
+	 */
+	public Object @Nullable [] evaluate(Input input, Event event) {
+		Expression<?> validated = this.validate(input);
+		if (!(validated instanceof ExpressionList<?> list))
+			return null;
+		boolean varArgs = signature.getMaxParameters() == 1 && !signature.getParameter(0).single;
+		if (varArgs && list.getExpressions().length > 0)
+			return new Object[]{clone(list.getArray(event))};
+		Expression<?>[] expressions = list.getExpressions();
+		Object[] arguments = new Object[expressions.length];
+		for (int i = 0; i < expressions.length; i++)
+			arguments[i] = clone(expressions[i].getArray(event));
+		return arguments;
+	}
+
+	private static Object[] clone(Object[] values) {
+		// Don't allow mutating across function boundary; same as normal function calls
+		Object[] cloned = Arrays.copyOf(values, values.length, Object[].class);
+		for (int i = 0; i < cloned.length; i++)
+			cloned[i] = Classes.clone(cloned[i]);
+		return cloned;
 	}
 
 	/**
@@ -221,7 +231,7 @@ public class DynamicFunctionReference<Result>
 		if (name.contains(") from ")) {
 			// The user might be trying to resolve a local function by name only
 			String source = name.substring(name.lastIndexOf(" from ") + 6).trim();
-			Script script = ScriptLoader.getLoadedScriptFromName(source);
+			Script script = getScript(source);
 			return resolveFunction(name.substring(0, name.lastIndexOf(" from ")).trim(), script);
 		}
 		return resolveFunction(name, null);
@@ -235,13 +245,29 @@ public class DynamicFunctionReference<Result>
 	 */
 	public static @Nullable DynamicFunctionReference<?> resolveFunction(String name, @Nullable Script script) {
 		if (name.contains("(") && name.contains(")"))
-			name = ARGUMENTS_PATTERN.matcher(name).replaceAll("").trim();
+			name = name.replaceAll("\\(.*\\).*", "").trim();
 		// In the future, if function overloading is supported, we could even use the header
 		// to specify parameter types (e.g. "myFunction(text, player)"
 		DynamicFunctionReference<Object> reference = new DynamicFunctionReference<>(name, script);
 		if (!reference.valid())
 			return null;
 		return reference;
+	}
+
+	private static @Nullable Script sourceOf(Signature<?> signature) {
+		// java functions have no script
+		if (signature.script == null)
+			return null;
+		return getScript(signature.script);
+	}
+
+	private static @Nullable Script getScript(@Nullable String source) {
+		if (source == null || source.isEmpty())
+			return null;
+		@Nullable File file = ScriptLoader.getScriptFromName(source);
+		if (file == null || file.isDirectory())
+			return null;
+		return ScriptLoader.getScript(file);
 	}
 
 	/**

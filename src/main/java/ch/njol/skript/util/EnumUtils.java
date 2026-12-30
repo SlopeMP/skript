@@ -1,3 +1,21 @@
+/**
+ *   This file is part of Skript.
+ *
+ *  Skript is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 3 of the License, or
+ *  (at your option) any later version.
+ *
+ *  Skript is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *  GNU General Public License for more details.
+ *
+ *  You should have received a copy of the GNU General Public License
+ *  along with Skript.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ * Copyright Peter Güttinger, SkriptLang team and contributors
+ */
 package ch.njol.skript.util;
 
 import ch.njol.skript.Skript;
@@ -5,19 +23,21 @@ import ch.njol.skript.localization.Language;
 import ch.njol.skript.localization.Noun;
 import ch.njol.util.NonNullPair;
 import ch.njol.util.StringUtils;
-import org.jetbrains.annotations.Nullable;
+import org.eclipse.jdt.annotation.Nullable;
+import org.jetbrains.annotations.UnknownNullability;
 
 import java.util.HashMap;
 import java.util.Locale;
 
 /**
- * @deprecated Use {@link ch.njol.skript.classes.EnumParser} instead.
+ * A language utility class to be used for easily handling language values representing an Enum.
+ * @param <E> Generic representing the Enum.
+ * @see ch.njol.skript.classes.EnumClassInfo
  */
-@Deprecated(since = "2.12", forRemoval = true)
 public final class EnumUtils<E extends Enum<E>> {
-
+	
 	private final Class<E> enumClass;
-	private final String languageNode;
+	private final @UnknownNullability String languageNode;
 
 	@SuppressWarnings("NotNullFieldNotInitialized") // initialized in constructor's refresh() call
 	private String[] names;
@@ -26,7 +46,6 @@ public final class EnumUtils<E extends Enum<E>> {
 	public EnumUtils(Class<E> enumClass, String languageNode) {
 		assert enumClass.isEnum() : enumClass;
 		assert !languageNode.isEmpty() && !languageNode.endsWith(".") : languageNode;
-		
 		this.enumClass = enumClass;
 		this.languageNode = languageNode;
 
@@ -35,6 +54,12 @@ public final class EnumUtils<E extends Enum<E>> {
 		Language.addListener(this::refresh);
 	}
 
+	public EnumUtils(Class<E> enumClass) {
+		this.enumClass = enumClass;
+		this.languageNode = null;
+		refresh();
+	}
+	
 	/**
 	 * Refreshes the representation of this Enum based on the currently stored language entries.
 	 */
@@ -42,6 +67,15 @@ public final class EnumUtils<E extends Enum<E>> {
 		E[] constants = enumClass.getEnumConstants();
 		names = new String[constants.length];
 		parseMap.clear();
+		if (languageNode == null) {
+			for (int i = 0; i < constants.length; i++) {
+				E constant = constants[i];
+				String name = constant.name().toLowerCase(Locale.ENGLISH).replace('_', ' ');
+				names[i] = name;
+				parseMap.put(name, constant);
+			}
+			return;
+		}
 		for (E constant : constants) {
 			String key = languageNode + "." + constant.name();
 			int ordinal = constant.ordinal();
@@ -50,10 +84,7 @@ public final class EnumUtils<E extends Enum<E>> {
 			for (String option : options) {
 				option = option.toLowerCase(Locale.ENGLISH);
 				if (options.length == 1 && option.equals(key.toLowerCase(Locale.ENGLISH))) {
-					String[] splitKey = key.split("\\.");
-					String newKey = splitKey[1].replace('_', ' ').toLowerCase(Locale.ENGLISH) + " " + splitKey[0];
-					parseMap.put(newKey, constant);
-					Skript.debug("Missing lang enum constant for '" + key + "'. Using '" + newKey + "' for now.");
+					Skript.debug("Missing lang enum constant for '" + key + "'");
 					continue;
 				}
 
@@ -81,7 +112,7 @@ public final class EnumUtils<E extends Enum<E>> {
 	 */
 	@Nullable
 	public E parse(String input) {
-		return parseMap.get(input.toLowerCase(Locale.ENGLISH));
+		return parseMap.get(input.toLowerCase(Locale.ENGLISH).replace('_', ' '));
 	}
 
 	/**
@@ -92,17 +123,7 @@ public final class EnumUtils<E extends Enum<E>> {
 	 */
 	public String toString(E enumerator, int flags) {
 		String s = names[enumerator.ordinal()];
-		return s != null ? s : enumerator.name();
-	}
-
-	/**
-	 * This method returns the string representation of an enumerator
-	 * @param enumerator The enumerator to represent as a string
-	 * @param flag not currently used
-	 * @return A string representation of the enumerator
-	 */
-	public String toString(E enumerator, StringMode flag) {
-		return toString(enumerator, flag.ordinal());
+		return s != null ? s : enumerator.name().toLowerCase(Locale.ENGLISH).replace('_', ' ');
 	}
 
 	/**
@@ -112,5 +133,5 @@ public final class EnumUtils<E extends Enum<E>> {
 	public String getAllNames() {
 		return StringUtils.join(parseMap.keySet(), ", ");
 	}
-
+	
 }

@@ -6,12 +6,10 @@ import ch.njol.util.coll.CollectionUtils;
 import org.bukkit.event.Event;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.Nullable;
-import org.jetbrains.annotations.Unmodifiable;
 import org.skriptlang.skript.lang.converter.Converter;
 
-import java.util.Collection;
+import java.util.Arrays;
 import java.util.Optional;
-import java.util.SequencedCollection;
 import java.util.function.BiPredicate;
 import java.util.function.Function;
 
@@ -59,7 +57,6 @@ public sealed interface EventValue<E extends Event, V> permits EventValueImpl, C
 	 *
 	 * @return the event type this event value is defined for
 	 */
-	@Contract(pure = true)
 	Class<E> eventClass();
 
 	/**
@@ -67,7 +64,6 @@ public sealed interface EventValue<E extends Event, V> permits EventValueImpl, C
 	 *
 	 * @return the value type
 	 */
-	@Contract(pure = true)
 	Class<V> valueClass();
 
 	/**
@@ -75,8 +71,7 @@ public sealed interface EventValue<E extends Event, V> permits EventValueImpl, C
 	 *
 	 * @return the patterns
 	 */
-	@Contract(pure = true)
-	@Unmodifiable SequencedCollection<String> patterns();
+	String @Nullable [] patterns();
 
 	/**
 	 * Validates that this event value can be used in the provided event context.
@@ -93,7 +88,6 @@ public sealed interface EventValue<E extends Event, V> permits EventValueImpl, C
 	 * @param input the identifier provided by the user
 	 * @return {@code true} if the validation succeeds
 	 */
-	@Contract(pure = true)
 	boolean matchesInput(String input);
 
 	/**
@@ -102,7 +96,6 @@ public sealed interface EventValue<E extends Event, V> permits EventValueImpl, C
 	 * @param event the event instance
 	 * @return the value obtained from the event, which may be {@code null}
 	 */
-	@Contract(pure = true)
 	V get(E event);
 
 	/**
@@ -110,7 +103,6 @@ public sealed interface EventValue<E extends Event, V> permits EventValueImpl, C
 	 *
 	 * @return the converter
 	 */
-	@Contract(pure = true)
 	Converter<E, V> converter();
 
 	/**
@@ -119,7 +111,6 @@ public sealed interface EventValue<E extends Event, V> permits EventValueImpl, C
 	 * @param mode the change mode
 	 * @return {@code true} if a changer is supported
 	 */
-	@Contract(pure = true)
 	boolean hasChanger(ChangeMode mode);
 
 	/**
@@ -128,7 +119,6 @@ public sealed interface EventValue<E extends Event, V> permits EventValueImpl, C
 	 * @param mode the change mode
 	 * @return an {@link Optional} containing the changer if available
 	 */
-	@Contract(pure = true)
 	Optional<Changer<E, V>> changer(ChangeMode mode);
 
 	/**
@@ -136,39 +126,21 @@ public sealed interface EventValue<E extends Event, V> permits EventValueImpl, C
 	 *
 	 * @return the time state
 	 */
-	@Contract(pure = true)
 	Time time();
 
 	/**
 	 * Event types explicitly excluded from using this event value.
 	 *
-	 * @return a list of excluded event classes
+	 * @return an array of excluded event classes or {@code null} if none
 	 */
-	@Contract(pure = true)
-	@Unmodifiable Collection<Class<? extends E>> excludedEvents();
+	Class<? extends E> @Nullable [] excludedEvents();
 
 	/**
 	 * An optional error message shown when this value is excluded for a matching event.
 	 *
 	 * @return the exclusion error message or {@code null}
 	 */
-	@Contract(pure = true)
 	@Nullable String excludedErrorMessage();
-
-
-	/**
-	 * Whether this event value's validation result depends on state outside of the event class
-	 * (e.g. configuration, server state, registry contents). When {@code true}, resolutions that
-	 * consider this event value are not cached by {@link EventValueRegistry}, ensuring the
-	 * validator is consulted on every lookup.
-	 * <p>
-	 * Defaults to {@code false}; only set this when an {@link Builder#eventValidator(Function)
-	 * event validator} is not pure for a given event class.
-	 *
-	 * @return {@code true} if resolutions involving this value should bypass the cache
-	 */
-	@Contract(pure = true)
-	boolean contextDependent();
 
 	/**
 	 * Checks whether this event value matches the provided event value in terms of
@@ -177,8 +149,9 @@ public sealed interface EventValue<E extends Event, V> permits EventValueImpl, C
 	 * @param eventValue the event value to compare against
 	 * @return {@code true} if they match
 	 */
-	@Contract(pure = true)
-	boolean matches(EventValue<?, ?> eventValue);
+	default boolean matches(EventValue<?, ?> eventValue) {
+		return matches(eventValue.eventClass(), eventValue.valueClass(), eventValue.patterns());
+	}
 
 	/**
 	 * Checks whether this event value matches the provided event class, value class,
@@ -189,9 +162,8 @@ public sealed interface EventValue<E extends Event, V> permits EventValueImpl, C
 	 * @param patterns the patterns to compare against
 	 * @return {@code true} if they match
 	 */
-	@Contract(pure = true)
-	default boolean matches(Class<? extends Event> eventClass, Class<?> valueClass, SequencedCollection<String> patterns) {
-		return matches(eventClass, valueClass) && patterns().equals(patterns);
+	default boolean matches(Class<? extends Event> eventClass, Class<?> valueClass, String[] patterns) {
+		return matches(eventClass, valueClass) && Arrays.equals(patterns(), patterns);
 	}
 
 	/**
@@ -201,7 +173,6 @@ public sealed interface EventValue<E extends Event, V> permits EventValueImpl, C
 	 * @param valueClass the value class to compare against
 	 * @return {@code true} if they match
 	 */
-	@Contract(pure = true)
 	default boolean matches(Class<? extends Event> eventClass, Class<?> valueClass) {
 		return eventClass().equals(eventClass) && valueClass().equals(valueClass);
 	}
@@ -349,6 +320,37 @@ public sealed interface EventValue<E extends Event, V> permits EventValueImpl, C
 	}
 
 	/**
+	 * A changer that does not require a value to be passed (e.g. for {@link ChangeMode#DELETE} or {@link ChangeMode#RESET}).
+	 *
+	 * @param <E> the event type
+	 * @param <V> the value type
+	 */
+	@FunctionalInterface
+	interface NoValueChanger<E extends Event, V> extends Changer<E, V> {
+
+		/**
+		 * Applies a change to the given event instance without a value.
+		 *
+		 * @param event the event instance
+		 */
+		void change(E event);
+
+		/**
+		 * {@inheritDoc}
+		 * <p>
+		 * This implementation ignores the provided value and calls {@link #change(Event)}.
+		 *
+		 * @param event the event instance
+		 * @param value the value (ignored)
+		 */
+		@Override
+		default void change(E event, V value) {
+			change(event);
+		}
+
+	}
+
+	/**
 	 * A builder for creating {@link EventValue} instances.
 	 *
 	 * @param <E> the event type
@@ -467,18 +469,6 @@ public sealed interface EventValue<E extends Event, V> permits EventValueImpl, C
 		 */
 		@Contract(value = "_ -> this", mutates = "this")
 		Builder<E, V> excludedErrorMessage(String excludedErrorMessage);
-
-		/**
-		 * Marks this event value as context-dependent. Resolutions that consider this value will
-		 * not be cached, so the {@linkplain #eventValidator(Function) event validator} is
-		 * consulted on every lookup. Use this when the validator's answer for a given event
-		 * class may change at runtime (e.g. because it consults external state).
-		 *
-		 * @return this builder
-		 * @see EventValue#contextDependent()
-		 */
-		@Contract(value = " -> this", mutates = "this")
-		Builder<E, V> contextDependent();
 
 		/**
 		 * Builds the event value.

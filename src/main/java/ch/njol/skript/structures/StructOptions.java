@@ -1,3 +1,21 @@
+/**
+ *   This file is part of Skript.
+ *
+ *  Skript is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 3 of the License, or
+ *  (at your option) any later version.
+ *
+ *  Skript is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *  GNU General Public License for more details.
+ *
+ *  You should have received a copy of the GNU General Public License
+ *  along with Skript.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ * Copyright Peter Güttinger, SkriptLang team and contributors
+ */
 package ch.njol.skript.structures;
 
 import ch.njol.skript.Skript;
@@ -5,7 +23,7 @@ import ch.njol.skript.config.EntryNode;
 import ch.njol.skript.config.Node;
 import ch.njol.skript.config.SectionNode;
 import ch.njol.skript.doc.Description;
-import ch.njol.skript.doc.Example;
+import ch.njol.skript.doc.Examples;
 import ch.njol.skript.doc.Name;
 import ch.njol.skript.doc.Since;
 import ch.njol.skript.lang.Literal;
@@ -14,7 +32,6 @@ import ch.njol.util.StringUtils;
 import org.bukkit.event.Event;
 import org.jetbrains.annotations.Nullable;
 import org.skriptlang.skript.lang.entry.EntryContainer;
-import org.skriptlang.skript.lang.script.Script;
 import org.skriptlang.skript.lang.script.ScriptData;
 import org.skriptlang.skript.lang.structure.Structure;
 
@@ -29,22 +46,22 @@ import java.util.regex.Matcher;
 	"For example, an option may represent a message that appears in multiple locations.",
 	"Take a look at the example below that showcases this."
 })
-@Example("""
-	options:
-		no_permission: You're missing the required permission to execute this command!
-
-	command /ping:
-		permission: command.ping
-		permission message: {@no_permission}
-		trigger:
-			message "Pong!"
-
-	command /pong:
-		permission: command.pong
-		permission message: {@no_permission}
-		trigger:
-			message "Ping!"
-	""")
+@Examples({
+	"options:",
+	"\tno_permission: You're missing the required permission to execute this command!",
+	"",
+	"command /ping:",
+	"\tpermission: command.ping",
+	"\tpermission message: {@no_permission}",
+	"\ttrigger:",
+	"\t\tmessage \"Pong!\"",
+	"",
+	"command /pong:",
+	"\tpermission: command.pong",
+	"\tpermission message: {@no_permission}",
+	"\ttrigger:",
+	"\t\tmessage \"Ping!\""
+})
 @Since("1.0")
 public class StructOptions extends Structure {
 

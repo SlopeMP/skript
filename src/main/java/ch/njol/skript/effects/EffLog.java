@@ -1,22 +1,27 @@
+/**
+ *   This file is part of Skript.
+ *
+ *  Skript is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 3 of the License, or
+ *  (at your option) any later version.
+ *
+ *  Skript is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *  GNU General Public License for more details.
+ *
+ *  You should have received a copy of the GNU General Public License
+ *  along with Skript.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ * Copyright Peter Güttinger, SkriptLang team and contributors
+ */
 package ch.njol.skript.effects;
-
-import java.io.BufferedWriter;
-import java.io.File;
-import java.io.FileWriter;
-import java.io.IOException;
-import java.io.PrintWriter;
-import java.util.HashMap;
-import java.util.Locale;
-import java.util.logging.Level;
-
-import org.skriptlang.skript.lang.script.Script;
-import org.bukkit.event.Event;
-import org.jetbrains.annotations.Nullable;
 
 import ch.njol.skript.Skript;
 import ch.njol.skript.SkriptConfig;
 import ch.njol.skript.doc.Description;
-import ch.njol.skript.doc.Example;
+import ch.njol.skript.doc.Examples;
 import ch.njol.skript.doc.Name;
 import ch.njol.skript.doc.Since;
 import ch.njol.skript.lang.Effect;
@@ -27,22 +32,23 @@ import ch.njol.skript.log.SkriptLogger;
 import ch.njol.skript.util.ExceptionUtils;
 import ch.njol.util.Closeable;
 import ch.njol.util.Kleenean;
+import org.bukkit.event.Event;
+import org.bukkit.util.LoggerUtils;
+import org.eclipse.jdt.annotation.Nullable;
+import org.skriptlang.skript.lang.script.Script;
+
+import java.io.*;
+import java.util.HashMap;
+import java.util.Locale;
+import java.util.logging.Level;
 
 @Name("Log")
 @Description({"Writes text into a .log file. Skript will write these files to /plugins/Skript/logs.",
-		"NB: Using 'server.log' as the log file will write to the default server log. Omitting the log file altogether will log the message as '[Skript] [&lt;script&gt;.sk] &lt;message&gt;' in the server log."})
-@Example("""
-	on join:
-		log "%player% has just joined the server!"
-	""")
-@Example("""
-	on world change:
-		log "Someone just went to %event-world%!" to file "worldlog/worlds.log"
-	""")
-@Example("""
-	on command:
-		log "%player% just executed %full command%!" to file "server/commands.log" with a severity of warning
-	""")
+	"NB: Using 'server.log' as the log file will write to the default server log. Omitting the log file altogether will log the message as '[Skript] [&lt;script&gt;.sk] &lt;message&gt;' in the server log."})
+@Examples({
+	"on join:",
+	"\tlog \"%player% has just joined the server!\""
+})
 @Since("2.0, 2.9.0 (severities)")
 public class EffLog extends Effect {
 	static {
@@ -53,9 +59,12 @@ public class EffLog extends Effect {
 
 	final static HashMap<String, PrintWriter> writers = new HashMap<>();
 	static {
-		Skript.closeOnDisable(() -> {
-			for (PrintWriter pw : writers.values())
-				pw.close();
+		Skript.closeOnDisable(new Closeable() {
+			@Override
+			public void close() {
+				for (PrintWriter pw : writers.values())
+					pw.close();
+			}
 		});
 	}
 
@@ -95,7 +104,7 @@ public class EffLog extends Effect {
 					if (!logFile.endsWith(".log"))
 						logFile += ".log";
 					if (logFile.equals("server.log")) {
-						SkriptLogger.LOGGER.log(logLevel, message);
+						LoggerUtils.log(SkriptLogger.LOGGER, logLevel, message);
 						continue;
 					}
 					PrintWriter logWriter = writers.get(logFile);
@@ -121,7 +130,7 @@ public class EffLog extends Effect {
 					if (script != null)
 						scriptName = script.getConfig().getFileName();
 				}
-				SkriptLogger.LOGGER.log(logLevel, "[" + scriptName + "] " + message);
+				LoggerUtils.log(SkriptLogger.LOGGER, logLevel, "[" + scriptName + "] " + message);
 			}
 		}
 	}

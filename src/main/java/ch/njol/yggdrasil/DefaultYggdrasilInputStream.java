@@ -1,3 +1,21 @@
+/**
+ *   This file is part of Skript.
+ *
+ *  Skript is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 3 of the License, or
+ *  (at your option) any later version.
+ *
+ *  Skript is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *  GNU General Public License for more details.
+ *
+ *  You should have received a copy of the GNU General Public License
+ *  along with Skript.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ * Copyright Peter Güttinger, SkriptLang team and contributors
+ */
 package ch.njol.yggdrasil;
 
 import ch.njol.util.coll.CollectionUtils;
@@ -17,7 +35,7 @@ import static ch.njol.yggdrasil.Tag.T_REFERENCE;
 // x(): read info & data (e.g. content type, contents) [i.e. no tag]
 // _x(): read data only (e.g. contents)
 public final class DefaultYggdrasilInputStream extends YggdrasilInputStream {
-
+	
 	private final InputStream in;
 	private final short version;
 	
@@ -32,12 +50,12 @@ public final class DefaultYggdrasilInputStream extends YggdrasilInputStream {
 	}
 	
 	/**
-	 * @throws FastEOFException If the end of the stream is reached
+	 * @throws EOFException If the end of the stream is reached
 	 */
 	private int read() throws IOException {
 		int b = in.read();
 		if (b < 0)
-			throw new FastEOFException();
+			throw new EOFException();
 		return b;
 	}
 	
@@ -51,7 +69,7 @@ public final class DefaultYggdrasilInputStream extends YggdrasilInputStream {
 		while (length > 0) {
 			int n = in.read(buf, offset, length);
 			if (n < 0)
-				throw new FastEOFException("Expected " + startLength + " bytes, but could only read " + (startLength - length));
+				throw new EOFException("Expected " + startLength + " bytes, but could only read " + (startLength - length));
 			offset += n;
 			length -= n;
 		}
@@ -65,7 +83,7 @@ public final class DefaultYggdrasilInputStream extends YggdrasilInputStream {
 			int i = version <= 1 ? readInt() : readUnsignedInt();
 			if (i < 0 || i > readShortStrings.size())
 				throw new StreamCorruptedException("Invalid short string reference " + i);
-			return readShortStrings.get(i);
+			return "" + readShortStrings.get(i);
 		}
 		byte[] d = new byte[length];
 		readFully(d);
@@ -112,12 +130,12 @@ public final class DefaultYggdrasilInputStream extends YggdrasilInputStream {
 			return (b & ~0x80) << 8 | read();
 		return b << 24 | read() << 16 | read() << 8 | read();
 	}
-
+	
 	private long readLong() throws IOException {
-		return (long) read() << 56 | (long) read() << 48
-			| (long) read() << 40 | (long) read() << 32
-			| (long) read() << 24 | (long) read() << 16
-			| (long) read() << 8 | read();
+		return (long) in.read() << 56 | (long) in.read() << 48
+				| (long) in.read() << 40 | (long) in.read() << 32
+				| (long) in.read() << 24 | (long) in.read() << 16
+				| (long) in.read() << 8 | read();
 	}
 	
 	private float readFloat() throws IOException {
@@ -143,17 +161,26 @@ public final class DefaultYggdrasilInputStream extends YggdrasilInputStream {
 	
 	@Override
 	protected Object readPrimitive(Tag type) throws IOException {
-		return switch (type) {
-			case T_BYTE -> readByte();
-			case T_SHORT -> readShort();
-			case T_INT -> readInt();
-			case T_LONG -> readLong();
-			case T_FLOAT -> readFloat();
-			case T_DOUBLE -> readDouble();
-			case T_CHAR -> readChar();
-			case T_BOOLEAN -> readBoolean();
-			default -> throw new YggdrasilException("Internal error; " + type);
-		};
+		switch (type) {
+			case T_BYTE:
+				return readByte();
+			case T_SHORT:
+				return readShort();
+			case T_INT:
+				return readInt();
+			case T_LONG:
+				return readLong();
+			case T_FLOAT:
+				return readFloat();
+			case T_DOUBLE:
+				return readDouble();
+			case T_CHAR:
+				return readChar();
+			case T_BOOLEAN:
+				return readBoolean();
+			default:
+				throw new YggdrasilException("Internal error; " + type);
+		}
 	}
 	
 	@Override
@@ -196,16 +223,40 @@ public final class DefaultYggdrasilInputStream extends YggdrasilInputStream {
 		int dimensions = 0;
 		while ((type = readTag()) == T_ARRAY)
 			dimensions++;
-		Class<?> clazz = switch (type) {
-			case T_OBJECT, T_ENUM -> yggdrasil.getClass(readShortString());
-			case T_BOOLEAN, T_BOOLEAN_OBJ, T_BYTE, T_BYTE_OBJ, T_CHAR, T_CHAR_OBJ, T_DOUBLE, T_DOUBLE_OBJ, T_FLOAT,
-			     T_FLOAT_OBJ, T_INT, T_INT_OBJ, T_LONG, T_LONG_OBJ, T_SHORT, T_SHORT_OBJ, T_CLASS, T_STRING -> {
+		Class<?> clazz;
+		switch (type) {
+			case T_OBJECT:
+			case T_ENUM:
+				clazz = yggdrasil.getClass(readShortString());
+				break;
+			case T_BOOLEAN:
+			case T_BOOLEAN_OBJ:
+			case T_BYTE:
+			case T_BYTE_OBJ:
+			case T_CHAR:
+			case T_CHAR_OBJ:
+			case T_DOUBLE:
+			case T_DOUBLE_OBJ:
+			case T_FLOAT:
+			case T_FLOAT_OBJ:
+			case T_INT:
+			case T_INT_OBJ:
+			case T_LONG:
+			case T_LONG_OBJ:
+			case T_SHORT:
+			case T_SHORT_OBJ:
+			case T_CLASS:
+			case T_STRING:
 				assert type.type != null;
-				yield type.type;
-			}
-			case T_NULL, T_REFERENCE -> throw new StreamCorruptedException("unexpected tag " + type);
-			default -> throw new YggdrasilException("Internal error; " + type);
-		};
+				clazz = type.type;
+				break;
+			case T_NULL:
+			case T_REFERENCE:
+				throw new StreamCorruptedException("unexpected tag " + type);
+			case T_ARRAY:
+			default:
+				throw new YggdrasilException("Internal error; " + type);
+		}
 		while (dimensions-- > 0)
 			clazz = CollectionUtils.arrayType(clazz);
 		return clazz;

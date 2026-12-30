@@ -9,12 +9,7 @@ import com.google.common.collect.ImmutableSet;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Unmodifiable;
 
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.LinkedList;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 
 /**
  * Used for managing local variable type hints during the parsing process.
@@ -167,7 +162,7 @@ public class HintManager {
 	public void clearScope(int level, boolean sectionOnly) {
 		if (level < 0 || level > typeHints.size() - 1) {
 			throw new IndexOutOfBoundsException(
-					"Scope level " + level + " is out of bounds (expected 0-" + (typeHints.size() - 1) + ")");
+				"Scope level " + level + " is out of bounds (expected 0-" + (typeHints.size() - 1) + ")");
 		}
 
 		if (!sectionOnly) {
@@ -191,7 +186,7 @@ public class HintManager {
 
 		// Did not find a section scope to remove
 		throw new IndexOutOfBoundsException(
-				"Section scope level " + level + " is out of bounds (expected 0-" + currentLevel + ")");
+			"Section scope level " + level + " is out of bounds (expected 0-" + currentLevel + ")");
 	}
 
 	/**
@@ -202,18 +197,18 @@ public class HintManager {
 	 * <p>
 	 * <b>Note: This does not overwrite the existing hints of {@code to}. Instead, the hints are merged together.</b>
 	 * @param from The scope to copy hints from.
- 	 * @param to The scope to copy hints to.
+	 * @param to The scope to copy hints to.
 	 * @param sectionOnly Whether only scopes representing sections should be considered.
 	 */
 	public void mergeScope(int from, int to, boolean sectionOnly) {
 		int expectedSize = typeHints.size() - 1;
 		if (from < 0 || from > expectedSize) {
 			throw new IndexOutOfBoundsException(
-					"'from' scope level " + from + " is out of bounds (expected 0-" + expectedSize + ")");
+				"'from' scope level " + from + " is out of bounds (expected 0-" + expectedSize + ")");
 		}
 		if (to < 0 || to > expectedSize) {
 			throw new IndexOutOfBoundsException(
-					"'to' scope level " + to + " is out of bounds (expected 0-" + expectedSize + ")");
+				"'to' scope level " + to + " is out of bounds (expected 0-" + expectedSize + ")");
 		}
 
 		Scope fromScope = null;
@@ -237,11 +232,11 @@ public class HintManager {
 			}
 			if (fromScope == null) {
 				throw new IndexOutOfBoundsException(
-						"'from' section scope level " + from + " is out of bounds (expected 0-" + currentLevel + ")");
+					"'from' section scope level " + from + " is out of bounds (expected 0-" + currentLevel + ")");
 			}
 			if (toScope == null) {
 				throw new IndexOutOfBoundsException(
-						"'to' section scope level " + to + " is out of bounds (expected 0-" + currentLevel + ")");
+					"'to' section scope level " + to + " is out of bounds (expected 0-" + currentLevel + ")");
 			}
 		} else {
 			fromScope = typeHints.get(from);
@@ -260,7 +255,7 @@ public class HintManager {
 	 * Overrides hints for {@code variable} in the current scope.
 	 * @param variable The variable to set {@code hints} for.
 	 * @param hints The hint(s) to set for {@code variable}.
-	 * @see #set(String, Class[])    
+	 * @see #set(String, Class[])
 	 */
 	public void set(Variable<?> variable, Class<?>... hints) {
 		checkCanUseHints(variable);
@@ -271,7 +266,7 @@ public class HintManager {
 	 * Overrides hints for {@code variableName} in the current scope.
 	 * @param variableName The name of the variable to set {@code hints} for.
 	 * @param hints The hint(s) to set for {@code variableName}.
-	 * @see #set(Variable, Class[])    
+	 * @see #set(Variable, Class[])
 	 */
 	public void set(String variableName, Class<?>... hints) {
 		if (areHintsUnavailable()) {
@@ -287,7 +282,7 @@ public class HintManager {
 	/**
 	 * Deletes hints for {@code variable} in the current scope.
 	 * @param variable The variable to clear hints for.
-	 * @see #delete(String)     
+	 * @see #delete(String)
 	 */
 	public void delete(Variable<?> variable) {
 		checkCanUseHints(variable);
@@ -297,7 +292,7 @@ public class HintManager {
 	/**
 	 * Deletes hints for {@code variableName} in the current scope.
 	 * @param variableName The name of the variable to clear hints for.
-	 * @see #delete(Variable)    
+	 * @see #delete(Variable)
 	 */
 	public void delete(String variableName) {
 		if (areHintsUnavailable()) {
@@ -324,7 +319,7 @@ public class HintManager {
 	 * Adds hints for {@code variable} in the current scope.
 	 * @param variable The variable to add {@code hints} to.
 	 * @param hints The hint(s) to add for {@code variable}.
-	 * @see #add(String, Class[])    
+	 * @see #add(String, Class[])
 	 */
 	public void add(Variable<?> variable, Class<?>... hints) {
 		checkCanUseHints(variable);
@@ -335,7 +330,7 @@ public class HintManager {
 	 * Adds hints for {@code variableName} in the current scope.
 	 * @param variableName The name of the variable to add {@code hints} to.
 	 * @param hints The hint(s) to add for {@code variableName}.
-	 * @see #add(Variable, Class[])    
+	 * @see #add(Variable, Class[])
 	 */
 	public void add(String variableName, Class<?>... hints) {
 		if (areHintsUnavailable()) {
@@ -350,11 +345,6 @@ public class HintManager {
 			variableName = variableName.toLowerCase(Locale.ENGLISH);
 		}
 
-		// Edge case: see Expression#beforeChange
-		if (hintSet.contains(ch.njol.skript.util.slot.Slot.class)) {
-			hintSet = new HashSet<>(hintSet);
-			hintSet.add(org.bukkit.inventory.ItemStack.class);
-		}
 
 		typeHints.getFirst().hintMap().computeIfAbsent(variableName, key -> new HashSet<>()).addAll(hintSet);
 
@@ -409,7 +399,7 @@ public class HintManager {
 	 * Obtains the type hints for {@code variable} in the current scope.
 	 * @param variable The variable to get hints from.
 	 * @return An unmodifiable set of hints.
-	 * @see #get(String) 
+	 * @see #get(String)
 	 */
 	public @Unmodifiable Set<Class<?>> get(Variable<?> variable) {
 		checkCanUseHints(variable);
@@ -420,7 +410,7 @@ public class HintManager {
 	 * Obtains the type hints for {@code variableName} in the current scope.
 	 * @param variableName The name of the variable to get hints from.
 	 * @return An unmodifiable set of hints.
-	 * @see #add(Variable, Class[]) 
+	 * @see #add(Variable, Class[])
 	 */
 	public @Unmodifiable Set<Class<?>> get(String variableName) {
 		if (areHintsUnavailable()) {
@@ -473,7 +463,7 @@ public class HintManager {
 		}
 		if (typeHints.isEmpty()) {
 			if (SkriptLogger.debug()) { // not ideal, print a warning on debug level
-				SkriptLogger.LOGGER.warning("Attempted to use type hints outside of any scope");
+				SkriptLogger.LOGGER.warn("Attempted to use type hints outside of any scope");
 			}
 			return true;
 		}

@@ -1,18 +1,17 @@
 package ch.njol.skript.lang.function;
 
+import ch.njol.skript.classes.ClassInfo;
 import ch.njol.skript.config.SectionNode;
 import ch.njol.skript.lang.*;
 import ch.njol.skript.lang.parser.ParserInstance;
 import ch.njol.skript.lang.util.SimpleEvent;
-import ch.njol.skript.util.Utils;
 import ch.njol.skript.variables.HintManager;
 import ch.njol.skript.variables.Variables;
 import org.bukkit.event.Event;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.skriptlang.skript.common.function.FunctionArguments;
-import org.skriptlang.skript.common.function.Parameter;
-import org.skriptlang.skript.common.function.Parameters;
+import org.skriptlang.skript.lang.script.Script;
 
 import java.util.Arrays;
 
@@ -20,19 +19,17 @@ public class ScriptFunction<T> extends Function<T> implements ReturnHandler<T> {
 
 	private final Trigger trigger;
 
-	private static final class ReturnState<T> {
-		boolean set;
-		T @Nullable [] values;
-		String @Nullable [] keys;
+	private final ThreadLocal<Boolean> returnValueSet = ThreadLocal.withInitial(() -> false);
+	private final ThreadLocal<T @Nullable []> returnValues = new ThreadLocal<>();
+	private final ThreadLocal<String @Nullable []> returnKeys = new ThreadLocal<>();
 
-		void reset() {
-			set = false;
-			values = null;
-			keys = null;
-		}
+	/**
+	 * @deprecated use {@link ScriptFunction#ScriptFunction(Signature, SectionNode)} instead.
+	 */
+	@Deprecated(since = "2.9.0", forRemoval = true)
+	public ScriptFunction(Signature<T> sign, Script script, SectionNode node) {
+		this(sign, node);
 	}
-
-	private final ThreadLocal<ReturnState<T>> returnState = ThreadLocal.withInitial(ReturnState::new);
 
 	public ScriptFunction(Signature<T> sign, SectionNode node) {
 		super(sign);
@@ -41,16 +38,12 @@ public class ScriptFunction<T> extends Function<T> implements ReturnHandler<T> {
 		HintManager hintManager = ParserInstance.get().getHintManager();
 		try {
 			hintManager.enterScope(false);
-			for (Parameter<?> parameter : sign.parameters().all()) {
+			for (Parameter<?> parameter : sign.getParameters()) {
 				String hintName = parameter.name();
-				if (!parameter.isSingle()) {
+				if (!parameter.isSingleValue()) {
 					hintName += Variable.SEPARATOR + "*";
-					assert parameter.type().isArray();
-					hintManager.set(hintName, parameter.type().componentType());
-				} else {
-					assert !parameter.type().isArray();
-					hintManager.set(hintName, parameter.type());
 				}
+				hintManager.set(hintName, parameter.type());
 			}
 			trigger = loadReturnableTrigger(node, "function " + sign.getName(), new SimpleEvent());
 		} finally {
@@ -64,12 +57,12 @@ public class ScriptFunction<T> extends Function<T> implements ReturnHandler<T> {
 	// REM: use patterns, e.g. {_a%b%} is like "a.*", and thus subsequent {_axyz} may be set and of that type.
 	@Override
 	public T @Nullable [] execute(FunctionEvent<?> event, Object[][] params) {
-		int i = 0;
-		for (Parameter<?> parameter :  getSignature().parameters().all()) {
+		Parameter<?>[] parameters = getSignature().getParameters();
+		for (int i = 0; i < parameters.length; i++) {
+			Parameter<?> parameter = parameters[i];
 			Object[] val = params[i];
-			if (parameter.isSingle() && val.length > 0) {
-				Variables.setVariable(parameter.name(), val[0], event, true);
-				i++;
+			if (parameter.single && val.length > 0) {
+				Variables.setVariable(parameter.name, val[0], event, true);
 				continue;
 			}
 
@@ -77,93 +70,55 @@ public class ScriptFunction<T> extends Function<T> implements ReturnHandler<T> {
 			if (keyed) {
 				for (Object value : val) {
 					KeyedValue<?> keyedValue = (KeyedValue<?>) value;
-					Variables.setVariable(parameter.name() + Variable.SEPARATOR + keyedValue.key(), keyedValue.value(), event, true);
+					Variables.setVariable(parameter.name + Variable.SEPARATOR + keyedValue.key(), keyedValue.value(), event, true);
 				}
 			} else {
 				int count = 0;
 				for (Object value : val) {
 					// backup for if the passed argument is not a keyed value.
 					// an example of this is passing `xs: integers = (1, 2)` as a parameter.
-					Variables.setVariable(parameter.name() + Variable.SEPARATOR + count, value, event, true);
+					Variables.setVariable(parameter.name + Variable.SEPARATOR + count, value, event, true);
 					count++;
 				}
 			}
-			i++;
 		}
 
 		trigger.execute(event);
-		return type() != null ? returnState.get().values : null;
-	}
-
-	@Override
-	public T execute(@NotNull FunctionEvent<?> event, @NotNull FunctionArguments arguments) {
-		Parameters parameters = getSignature().parameters();
-		FunctionEvent<?> newEvent = new FunctionEvent<>(this);
-
-		for (String name : arguments.names()) {
-			Parameter<?> parameter = parameters.get(name);
-			Object value = arguments.get(name);
-
-			if (value == null) {
-				continue;
-			}
-
-			if (parameter.isSingle()) {
-				Variables.setVariable(name, value, newEvent, true);
-			} else {
-				if (value instanceof KeyedValue<?>[] keyedValues) {
-					for (KeyedValue<?> keyedValue : keyedValues) {
-						Variables.setVariable(name + "::" + keyedValue.key(), keyedValue.value(), newEvent, true);
-					}
-				} else {
-					int i = 0;
-					for (Object o : (Object[]) value) {
-						Variables.setVariable(name + "::" + i, o, newEvent, true);
-						i++;
-					}
-				}
-			}
-		}
-
-		trigger.execute(newEvent);
-
-		T[] vs = returnState.get().values;
-		if (type() == null || vs == null || vs.length == 0) {
-			return null;
-		}
-
-		if (vs.length == 1) {
-			return vs[0];
-		} else {
-			//noinspection unchecked
-			return (T) vs;
-		}
+		ClassInfo<T> returnType = getReturnType();
+		return returnType != null ? returnValues.get() : null;
 	}
 
 	@Override
 	public @NotNull String @Nullable [] returnedKeys() {
-		return type() != null ? returnState.get().keys : null;
+		return returnKeys.get();
+	}
+
+	/**
+	 * @deprecated Use {@link ScriptFunction#returnValues(Event, Expression)} instead.
+	 */
+	@Deprecated(since = "2.9.0", forRemoval = true)
+	@ApiStatus.Internal
+	public final void setReturnValue(@Nullable T[] values) {
+		assert !returnValueSet.get();
+		returnValueSet.set(true);
+		this.returnValues.set(values);
 	}
 
 	@Override
 	public boolean resetReturnValue() {
-		returnState.get().reset();
+		returnValueSet.remove();
+		returnValues.remove();
+		returnKeys.remove();
 		return true;
 	}
 
 	@Override
 	public final void returnValues(Event event, Expression<? extends T> value) {
-		// evaluate before touching state: the expression may call this same function recursively
-		T[] values = value.getArray(event);
-		String[] keys = KeyProviderExpression.canReturnKeys(value)
-				? ((KeyProviderExpression<?>) value).getArrayKeys(event)
-				: null;
-
-		ReturnState<T> state = returnState.get();
-		assert !state.set;
-		state.set = true;
-		state.values = values;
-		state.keys = keys;
+		assert !returnValueSet.get();
+		returnValueSet.set(true);
+		this.returnValues.set(value.getArray(event));
+		if (KeyProviderExpression.canReturnKeys(value))
+			this.returnKeys.set(((KeyProviderExpression<?>) value).getArrayKeys(event));
 	}
 
 	@Override
@@ -173,8 +128,7 @@ public class ScriptFunction<T> extends Function<T> implements ReturnHandler<T> {
 
 	@Override
 	public final @Nullable Class<? extends T> returnValueType() {
-		//noinspection unchecked
-		return (Class<? extends T>) Utils.getComponentType(type());
+		return getReturnType() != null ? getReturnType().getC() : null;
 	}
 
 }

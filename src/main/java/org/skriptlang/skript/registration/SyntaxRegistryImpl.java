@@ -6,7 +6,6 @@ import org.jetbrains.annotations.Unmodifiable;
 import org.skriptlang.skript.docs.Origin;
 
 import java.util.Collection;
-import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
@@ -161,7 +160,7 @@ final class SyntaxRegistryImpl implements SyntaxRegistry {
 				return true;
 			}
 			return other instanceof Key<?> key &&
-					name().equals(key.name());
+				name().equals(key.name());
 		}
 
 		@Override
@@ -172,8 +171,8 @@ final class SyntaxRegistryImpl implements SyntaxRegistry {
 		@Override
 		public String toString() {
 			return MoreObjects.toStringHelper(this)
-					.add("name", name())
-					.toString();
+				.add("name", name())
+				.toString();
 		}
 
 	}
@@ -195,8 +194,8 @@ final class SyntaxRegistryImpl implements SyntaxRegistry {
 		@Override
 		public boolean equals(Object other) {
 			return other instanceof ChildKey<?, ?> key &&
-					super.equals(other) &&
-					parent().equals(key.parent());
+				super.equals(other) &&
+				parent().equals(key.parent());
 		}
 
 		@Override
@@ -207,9 +206,9 @@ final class SyntaxRegistryImpl implements SyntaxRegistry {
 		@Override
 		public String toString() {
 			return MoreObjects.toStringHelper(this)
-					.add("name", name())
-					.add("parent", parent())
-					.toString();
+				.add("name", name())
+				.add("parent", parent())
+				.toString();
 		}
 
 	}

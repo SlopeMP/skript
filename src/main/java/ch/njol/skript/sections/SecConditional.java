@@ -5,7 +5,7 @@ import ch.njol.skript.Skript;
 import ch.njol.skript.config.Node;
 import ch.njol.skript.config.SectionNode;
 import ch.njol.skript.doc.Description;
-import ch.njol.skript.doc.Example;
+import ch.njol.skript.doc.Examples;
 import ch.njol.skript.doc.Name;
 import ch.njol.skript.doc.Since;
 import ch.njol.skript.lang.*;
@@ -20,7 +20,6 @@ import com.google.common.collect.Iterables;
 import org.bukkit.event.Event;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.UnknownNullability;
-import org.skriptlang.skript.bukkit.text.TextComponentParser;
 import org.skriptlang.skript.lang.condition.Conditional;
 import org.skriptlang.skript.lang.condition.Conditional.Operator;
 
@@ -39,18 +38,20 @@ import java.util.List;
 	"else parse if: another special case of 'else if' condition that its code will not be parsed if all previous chained " +
 		"conditionals weren't executed, and its condition is true",
 })
-@Example("""
-	if player's health is greater than or equal to 4:
-		send "Your health is okay so far but be careful!"
-	else if player's health is greater than 2:
-		send "You need to heal ASAP, your health is very low!"
-	else: # Less than 2 hearts
-		send "You are about to DIE if you don't heal NOW. You have only %player's health% heart(s)!"
-	""")
-@Example("""
-	parse if plugin "SomePluginName" is enabled: # parse if %condition%
-		# This code will only be executed if the condition used is met otherwise Skript will not parse this section therefore will not give any errors/info about this section
-	""")
+@Examples({
+	"if player's health is greater than or equal to 4:",
+	"\tsend \"Your health is okay so far but be careful!\"",
+	"",
+	"else if player's health is greater than 2:",
+	"\tsend \"You need to heal ASAP, your health is very low!\"",
+	"",
+	"else: # Less than 2 hearts",
+	"\tsend \"You are about to DIE if you don't heal NOW. You have only %player's health% heart(s)!\"",
+	"",
+	"parse if plugin \"SomePluginName\" is enabled: # parse if %condition%",
+	"\t# This code will only be executed if the condition used is met otherwise Skript will not parse this section therefore will not give any errors/info about this section",
+	""
+})
 @Since("1.0")
 public class SecConditional extends Section {
 
@@ -111,7 +112,7 @@ public class SecConditional extends Section {
 				 *    set {_uh oh} to true
 				 */
 				SecConditional precedingConditional = getPrecedingConditional(triggerItems, null);
-				if (precedingConditional == null || !precedingConditional.multiline || precedingConditional.type == ConditionalType.THEN) {
+				if (precedingConditional == null || !precedingConditional.multiline) {
 					Skript.error("'then' has to placed just after a multiline 'if' or 'else if' section");
 					return false;
 				}
@@ -123,6 +124,8 @@ public class SecConditional extends Section {
 						Skript.error("'else if' has to be placed just after another 'if' or 'else if' section");
 					} else if (type == ConditionalType.ELSE) {
 						Skript.error("'else' has to be placed just after another 'if' or 'else if' section");
+					} else if (type == ConditionalType.THEN) {
+						Skript.error("'then' has to placed just after a multiline 'if' or 'else if' section");
 					}
 					return false;
 				}
@@ -220,7 +223,7 @@ public class SecConditional extends Section {
 			if ((Skript.debug() || sectionNode.debug()) && conditionals.size() > 1) {
 				String indentation = parser.getIndentation() + "    ";
 				for (Conditional<?> condition : conditionals)
-					Skript.debug(indentation + TextComponentParser.instance().escape(condition.toString(null, true)));
+					Skript.debug(indentation + condition.toString(null, true));
 			}
 
 			conditional = Conditional.compound(ifAny ? Operator.OR : Operator.AND, conditionals);
@@ -384,28 +387,27 @@ public class SecConditional extends Section {
 			TriggerItem triggerItem = triggerItems.get(i);
 			if (!(triggerItem instanceof SecConditional conditional))
 				break;
-			conditionals.add(conditional);
-			if (conditional.type == ConditionalType.IF)
-				// if the conditional is an if, break because it is the root of our conditional
+			if (conditional.type == ConditionalType.ELSE)
+				// if the conditional is an else, break because it belongs to a different condition and ends
+				// this one
 				break;
+			conditionals.add(conditional);
 		}
 		return conditionals;
 	}
 
-	private @Nullable Kleenean getPrecedingShouldDelayAfter(List<TriggerItem> triggerItems) {
-		if (this.type == ConditionalType.IF)
-			// this is the head, meaning there is no preceding conditional
-			return null;
+	private static @Nullable Kleenean getPrecedingShouldDelayAfter(List<TriggerItem> triggerItems) {
 		// loop through the triggerItems in reverse order so that we find the most recent items first
 		for (int i = triggerItems.size() - 1; i >= 0; i--) {
 			TriggerItem triggerItem = triggerItems.get(i);
-			if (!(triggerItem instanceof SecConditional precedingSecConditional))
+			if (!(triggerItem instanceof SecConditional conditional))
 				break;
-			if (precedingSecConditional.shouldDelayAfter != null)
-				return precedingSecConditional.shouldDelayAfter;
-			if (precedingSecConditional.type == ConditionalType.IF)
-				// this is the head of the conditional, meaning the search failed
+			if (conditional.type == ConditionalType.ELSE)
+				// if the conditional is an else, break because it belongs to a different condition and ends
+				// this one
 				break;
+			if (conditional.shouldDelayAfter != null)
+				return conditional.shouldDelayAfter;
 		}
 		return null;
 	}

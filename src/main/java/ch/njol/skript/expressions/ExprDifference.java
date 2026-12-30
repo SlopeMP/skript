@@ -10,6 +10,7 @@ import ch.njol.skript.lang.Expression;
 import ch.njol.skript.lang.ExpressionType;
 import ch.njol.skript.lang.Literal;
 import ch.njol.skript.lang.SkriptParser.ParseResult;
+import ch.njol.skript.lang.simplification.SimplifiedLiteral;
 import ch.njol.skript.lang.util.SimpleExpression;
 import ch.njol.skript.util.LiteralUtils;
 import ch.njol.skript.util.Utils;
@@ -18,7 +19,6 @@ import org.bukkit.event.Event;
 import org.jetbrains.annotations.Nullable;
 import org.skriptlang.skript.lang.arithmetic.Arithmetics;
 import org.skriptlang.skript.lang.arithmetic.DifferenceInfo;
-import ch.njol.skript.lang.simplification.SimplifiedLiteral;
 
 import java.lang.reflect.Array;
 
@@ -36,7 +36,7 @@ public class ExprDifference extends SimpleExpression<Object> {
 
 	static {
 		Skript.registerExpression(ExprDifference.class, Object.class, ExpressionType.COMBINED,
-				"difference (between|of) %object% and %object%"
+			"difference (between|of) %object% and %object%"
 		);
 	}
 
@@ -150,9 +150,9 @@ public class ExprDifference extends SimpleExpression<Object> {
 		}
 
 		assert differenceInfo != null; // it cannot be null here
-		Object[] one = (Object[]) Array.newInstance(differenceInfo.returnType(), 1);
+		Object[] one = (Object[]) Array.newInstance(differenceInfo.getReturnType(), 1);
 
-		one[0] = differenceInfo.operation().calculate(first, second);
+		one[0] = differenceInfo.getOperation().calculate(first, second);
 
 		return one;
 	}
@@ -164,7 +164,7 @@ public class ExprDifference extends SimpleExpression<Object> {
 
 	@Override
 	public Class<?> getReturnType() {
-		return differenceInfo == null ? Object.class : differenceInfo.returnType();
+		return differenceInfo == null ? Object.class : differenceInfo.getReturnType();
 	}
 
 	@Override

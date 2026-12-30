@@ -1,7 +1,22 @@
+/**
+ *   This file is part of Skript.
+ *
+ *  Skript is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 3 of the License, or
+ *  (at your option) any later version.
+ *
+ *  Skript is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *  GNU General Public License for more details.
+ *
+ *  You should have received a copy of the GNU General Public License
+ *  along with Skript.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ * Copyright Peter Güttinger, SkriptLang team and contributors
+ */
 package org.skriptlang.skript.lang.comparator;
-
-import com.google.common.base.Preconditions;
-import org.jetbrains.annotations.NotNull;
 
 /**
  * Holds information about a Comparator.
@@ -15,14 +30,7 @@ public final class ComparatorInfo<T1, T2> {
 	private final Class<T2> secondType;
 	private final Comparator<T1, T2> comparator;
 
-	ComparatorInfo(
-		@NotNull Class<T1> firstType,
-		@NotNull Class<T2> secondType,
-		@NotNull Comparator<T1, T2> comparator
-	) {
-		Preconditions.checkNotNull(firstType, "Cannot create a comparison between nothing and something! (firstType is null)");
-		Preconditions.checkNotNull(secondType, "Cannot create a comparison between something and nothing! (secondType is null)");
-		Preconditions.checkNotNull(comparator, "Cannot create a comparison with a null comparator!");
+	ComparatorInfo(Class<T1> firstType, Class<T2> secondType, Comparator<T1, T2> comparator) {
 		this.firstType = firstType;
 		this.secondType = secondType;
 		this.comparator = comparator;

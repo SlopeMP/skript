@@ -88,7 +88,7 @@ public record OperationInfo<L, R, T>(Class<L> left, Class<R> right, Class<T> ret
 	 * @param <R2> type of the new right operand
 	 */
 	public <L2, R2, T2> @Nullable OperationInfo<L2, R2, T2> getConverted(Class<L2> fromLeft, Class<R2> fromRight,
-			Class<T2> toReturnType) {
+																		 Class<T2> toReturnType) {
 		if (fromLeft == Object.class || fromRight == Object.class)
 			return null;
 		if (!Converters.converterExists(fromLeft, left)

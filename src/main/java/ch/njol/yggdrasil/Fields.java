@@ -1,8 +1,26 @@
+/**
+ *   This file is part of Skript.
+ *
+ *  Skript is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 3 of the License, or
+ *  (at your option) any later version.
+ *
+ *  Skript is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *  GNU General Public License for more details.
+ *
+ *  You should have received a copy of the GNU General Public License
+ *  along with Skript.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ * Copyright Peter Güttinger, SkriptLang team and contributors
+ */
 package ch.njol.yggdrasil;
 
 import ch.njol.yggdrasil.Fields.FieldContext;
 import ch.njol.yggdrasil.YggdrasilSerializable.YggdrasilRobustSerializable;
-import org.jetbrains.annotations.Nullable;
+import org.eclipse.jdt.annotation.Nullable;
 
 import javax.annotation.concurrent.NotThreadSafe;
 import java.io.NotSerializableException;
@@ -10,7 +28,6 @@ import java.io.StreamCorruptedException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.util.*;
-import java.util.function.Function;
 
 @NotThreadSafe
 public final class Fields implements Iterable<FieldContext> {
@@ -30,7 +47,7 @@ public final class Fields implements Iterable<FieldContext> {
 		private boolean isPrimitiveValue;
 		
 		FieldContext(String id) {
-			this.id = id.toLowerCase(Locale.ENGLISH);
+			this.id = id;
 		}
 		
 		FieldContext(Field field, Object object) throws IllegalArgumentException, IllegalAccessException {
@@ -53,9 +70,10 @@ public final class Fields implements Iterable<FieldContext> {
 			if (value == null)
 				return null;
 			Class<?> type = value.getClass();
+			assert type != null;
 			return isPrimitiveValue ? Tag.getPrimitiveFromWrapper(type).type : type;
 		}
-
+		
 		@Nullable
 		public Object getObject() throws StreamCorruptedException {
 			if (isPrimitiveValue)
@@ -133,8 +151,9 @@ public final class Fields implements Iterable<FieldContext> {
 				return true;
 			if (object == null)
 				return false;
-			if (!(object instanceof FieldContext other))
+			if (!(object instanceof FieldContext))
 				return false;
+			FieldContext other = (FieldContext) object;
 			return id.equals(other.id);
 		}
 		
@@ -196,6 +215,7 @@ public final class Fields implements Iterable<FieldContext> {
 	public Fields(Object object, @Nullable Yggdrasil yggdrasil) throws NotSerializableException {
 		this.yggdrasil = yggdrasil;
 		Class<?> type = object.getClass();
+		assert type != null;
 		for (Field field : getFields(type)) {
 			assert field != null;
 			try {
@@ -207,63 +227,7 @@ public final class Fields implements Iterable<FieldContext> {
 	}
 	
 	private static final Map<Class<?>, Collection<Field>> cache = new HashMap<>();
-
-	/**
-	 * Creates a Fields object with a single object field.
-	 *
-	 * @param fieldID The id of the field
-	 * @param value   The value of the field
-	 * @return A Fields object with the given field defined
-	 */
-	public static Fields singletonObject(String fieldID, @Nullable Object value) {
-		Fields fields = new Fields();
-		fields.putObject(fieldID.toLowerCase(Locale.ENGLISH), value);
-		return fields;
-	}
-
-	/**
-	 * Creates a Fields object with a single primitive field.
-	 *
-	 * @param fieldID The id of the field
-	 * @param value   The value of the field
-	 * @return A Fields object with the given field defined
-	 */
-	public static Fields singletonPrimitive(String fieldID, Object value) {
-		Fields fields = new Fields();
-		fields.putPrimitive(fieldID.toLowerCase(Locale.ENGLISH), value);
-		return fields;
-	}
-
-	/**
-	 * Maps the object stored in the given field through the provided function.
-	 *
-	 * @param fieldID  The id of the field
-	 * @param type     The expected type of the field
-	 * @param function The mapping function
-	 * @param <T>      The type of the field
-	 * @param <R>      The return type of the mapping function
-	 * @return The result of applying the mapping function to the field's value
-	 * @throws StreamCorruptedException If the field does not exist or is of an unexpected type
-	 */
-	public <T, R> R mapObject(String fieldID, Class<T> type, Function<T, R> function) throws StreamCorruptedException {
-		return function.apply(getObject(fieldID, type));
-	}
-
-	/**
-	 * Maps the primitive stored in the given field through the provided function.
-	 *
-	 * @param fieldID  The id of the field
-	 * @param type     The expected type of the field
-	 * @param function The mapping function
-	 * @param <T>      The type of the field
-	 * @param <R>      The return type of the mapping function
-	 * @return The result of applying the mapping function to the field's value
-	 * @throws StreamCorruptedException If the field does not exist or is of an unexpected type
-	 */
-	public <T, R> R mapPrimitive(String fieldID, Class<T> type, Function<T, R> function) throws StreamCorruptedException {
-		return function.apply(getPrimitive(fieldID, type));
-	}
-
+	
 	/**
 	 * Gets all serializable fields of the provided class, including superclasses.
 	 * 
@@ -309,6 +273,7 @@ public final class Fields implements Iterable<FieldContext> {
 			throw new YggdrasilException("");
 		Set<FieldContext> excessive = new HashSet<>(fields.values());
 		Class<?> type = object.getClass();
+		assert type != null;
 		for (Field field : getFields(type)) {
 			assert field != null;
 			String id = Yggdrasil.getID(field);
@@ -327,8 +292,8 @@ public final class Fields implements Iterable<FieldContext> {
 				yggdrasil.excessiveField(object, context);
 		}
 	}
-
-	@Deprecated(since = "2.3.0", forRemoval = true)
+	
+	@Deprecated
 	public void setFields(Object object, Yggdrasil yggdrasil) throws StreamCorruptedException, NotSerializableException {
 		assert this.yggdrasil == yggdrasil;
 		setFields(object);
@@ -342,14 +307,16 @@ public final class Fields implements Iterable<FieldContext> {
 	}
 	
 	public void putObject(String fieldID, @Nullable Object value) {
-		fieldID = fieldID.toLowerCase(Locale.ENGLISH);
-		FieldContext context = fields.computeIfAbsent(fieldID, FieldContext::new);
+		FieldContext context = fields.get(fieldID);
+		if (context == null)
+			fields.put(fieldID, context = new FieldContext(fieldID));
 		context.setObject(value);
 	}
 	
 	public void putPrimitive(String fieldID, Object value) {
-		fieldID = fieldID.toLowerCase(Locale.ENGLISH);
-		FieldContext context = fields.computeIfAbsent(fieldID, FieldContext::new);
+		FieldContext context = fields.get(fieldID);
+		if (context == null)
+			fields.put(fieldID, context = new FieldContext(fieldID));
 		context.setPrimitive(value);
 	}
 	
@@ -358,18 +325,15 @@ public final class Fields implements Iterable<FieldContext> {
 	 * @return Whether the field is defined
 	 */
 	public boolean contains(String fieldID) {
-		fieldID = fieldID.toLowerCase(Locale.ENGLISH);
 		return fields.containsKey(fieldID);
 	}
 	
 	public boolean hasField(String fieldID) {
-		fieldID = fieldID.toLowerCase(Locale.ENGLISH);
 	    return fields.containsKey(fieldID);
 	}
 	
 	@Nullable
 	public Object getObject(String field) throws StreamCorruptedException {
-		field = field.toLowerCase(Locale.ENGLISH);
 		FieldContext context = fields.get(field);
 		if (context == null)
 			throw new StreamCorruptedException("Nonexistent field " + field);
@@ -379,7 +343,6 @@ public final class Fields implements Iterable<FieldContext> {
 	@Nullable
 	public <T> T getObject(String fieldID, Class<T> expectedType) throws StreamCorruptedException {
 		assert !expectedType.isPrimitive();
-		fieldID = fieldID.toLowerCase(Locale.ENGLISH);
 		FieldContext context = fields.get(fieldID);
 		if (context == null)
 			throw new StreamCorruptedException("Nonexistent field " + fieldID);
@@ -387,7 +350,6 @@ public final class Fields implements Iterable<FieldContext> {
 	}
 	
 	public Object getPrimitive(String fieldID) throws StreamCorruptedException {
-		fieldID = fieldID.toLowerCase(Locale.ENGLISH);
 		FieldContext context = fields.get(fieldID);
 		if (context == null)
 			throw new StreamCorruptedException("Nonexistent field " + fieldID);
@@ -396,7 +358,6 @@ public final class Fields implements Iterable<FieldContext> {
 	
 	public <T> T getPrimitive(String fieldID, Class<T> expectedType) throws StreamCorruptedException {
 		assert expectedType.isPrimitive() || Tag.getPrimitiveFromWrapper(expectedType).isPrimitive();
-		fieldID = fieldID.toLowerCase(Locale.ENGLISH);
 		FieldContext context = fields.get(fieldID);
 		if (context == null)
 			throw new StreamCorruptedException("Nonexistent field " + fieldID);
@@ -423,7 +384,6 @@ public final class Fields implements Iterable<FieldContext> {
 	 * @return Whether a field with the given name was actually defined
 	 */
 	public boolean removeField(String fieldID) {
-		fieldID = fieldID.toLowerCase(Locale.ENGLISH);
 		return fields.remove(fieldID) != null;
 	}
 	

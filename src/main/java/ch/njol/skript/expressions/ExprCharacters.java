@@ -9,18 +9,18 @@ import ch.njol.skript.lang.Expression;
 import ch.njol.skript.lang.ExpressionType;
 import ch.njol.skript.lang.Literal;
 import ch.njol.skript.lang.SkriptParser.ParseResult;
+import ch.njol.skript.lang.simplification.SimplifiedLiteral;
 import ch.njol.skript.lang.util.SimpleExpression;
 import ch.njol.util.Kleenean;
 import org.apache.commons.lang.ArrayUtils;
 import org.bukkit.event.Event;
 import org.jetbrains.annotations.Nullable;
-import ch.njol.skript.lang.simplification.SimplifiedLiteral;
 
 @Name("Characters Between")
 @Description({
 	"All characters between two given characters, useful for generating random strings. This expression uses the Unicode numerical code " +
-	"of a character to determine which characters are between the two given characters. The <a href=\"https://www.asciitable.com/\">ASCII table linked here</a> " +
-	"shows this ordering for the first 256 characters.",
+		"of a character to determine which characters are between the two given characters. The <a href=\"https://www.asciitable.com/\">ASCII table linked here</a> " +
+		"shows this ordering for the first 256 characters.",
 	"If you would like only alphanumeric characters you can use the 'alphanumeric' option in the expression.",
 	"If strings of more than one character are given, only the first character of each is used."
 })
@@ -41,7 +41,7 @@ public class ExprCharacters extends SimpleExpression<String> {
 
 	static {
 		Skript.registerExpression(ExprCharacters.class, String.class, ExpressionType.COMBINED,
-				"[(all [[of] the]|the)] [:alphanumeric] characters (between|from) %string% (and|to) %string%");
+			"[(all [[of] the]|the)] [:alphanumeric] characters (between|from) %string% (and|to) %string%");
 	}
 
 	private Expression<String> start, end;

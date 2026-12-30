@@ -6,7 +6,6 @@ import ch.njol.skript.expressions.base.SectionExpression;
 import ch.njol.skript.lang.Section;
 import ch.njol.skript.lang.Trigger;
 import ch.njol.skript.lang.parser.ParserInstance;
-import ch.njol.skript.sections.EffSecSpawn.SpawnEvent;
 import ch.njol.skript.variables.HintManager;
 import ch.njol.skript.variables.HintManager.Backup;
 import ch.njol.skript.variables.Variables;
@@ -65,7 +64,7 @@ public final class SectionUtils {
 	}
 
 	private static @Nullable Trigger loadLinkedCode(String name, boolean allowDelays,
-													BiFunction<Runnable, Runnable, Trigger> triggerSupplier) {
+	                                                BiFunction<Runnable, Runnable, Trigger> triggerSupplier) {
 		AtomicBoolean delayed = new AtomicBoolean(false);
 		AtomicReference<Backup> hintBackup = new AtomicReference<>();
 		// Copy hints and record whether the body was delayed

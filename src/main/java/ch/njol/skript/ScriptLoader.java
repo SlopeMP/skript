@@ -11,9 +11,7 @@ import ch.njol.skript.log.LogEntry;
 import ch.njol.skript.log.RetainingLogHandler;
 import ch.njol.skript.log.SkriptLogger;
 import ch.njol.skript.structures.StructOptions.OptionsData;
-import ch.njol.skript.test.runner.TestMode;
 import ch.njol.skript.util.ExceptionUtils;
-import ch.njol.skript.util.FileUtils;
 import ch.njol.skript.util.Task;
 import ch.njol.skript.util.Timespan;
 import ch.njol.skript.variables.HintManager;
@@ -24,9 +22,7 @@ import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.UnknownNullability;
-import org.skriptlang.skript.bukkit.text.TextComponentParser;
 import org.skriptlang.skript.lang.script.Script;
-import org.skriptlang.skript.lang.script.ScriptWarning;
 import org.skriptlang.skript.lang.structure.Structure;
 import org.skriptlang.skript.util.event.EventRegistry;
 
@@ -140,13 +136,6 @@ public class ScriptLoader {
 			return false;
 		}
 	}));
-
-	/**
-	 * Map for looking up scripts by name to avoid filesystem IO.
-	 * Must be kept in sync with {@link #loadedScripts}.
-	 * @see #getLoadedScriptFromName(String)
-	 */
-	private static final Map<String, Script> scriptsByName = new ConcurrentHashMap<>();
 
 	/**
 	 * Filter for loaded scripts and folders.
@@ -288,6 +277,10 @@ public class ScriptLoader {
 		return asyncLoaderSize > 0;
 	}
 
+	private static boolean isLoaderThread() {
+		return Thread.currentThread() instanceof AsyncLoaderThread;
+	}
+
 	/**
 	 * Checks if scripts are loaded in multiple threads instead of one thread.
 	 * If true, {@link #isAsync()} will also be true.
@@ -303,7 +296,7 @@ public class ScriptLoader {
 	 * <p>
 	 * You may also use class {@link ch.njol.skript.util.Task} and the appropriate constructor
 	 * to run tasks on the script loader executor.
-	 * 
+	 *
 	 * @return the executor used for submitting tasks. Can be null if called before Skript loads config.sk
 	 */
 	@UnknownNullability
@@ -328,7 +321,6 @@ public class ScriptLoader {
 		if (size <= 0) {
 			for (AsyncLoaderThread thread : loaderThreads)
 				thread.cancelExecution();
-			loaderThreads.clear();
 			return;
 		}
 
@@ -344,9 +336,7 @@ public class ScriptLoader {
 
 		if (loaderThreads.size() != size)
 			throw new IllegalStateException();
-		
-		if (executor instanceof ExecutorService service)
-			service.shutdown();
+
 		executor = Executors.newFixedThreadPool(asyncLoaderSize, new ThreadFactory() {
 			private final AtomicInteger threadId = new AtomicInteger(0);
 
@@ -525,29 +515,36 @@ public class ScriptLoader {
 			return CompletableFuture.completedFuture(new ScriptInfo());
 
 		eventRegistry().events(ScriptPreInitEvent.class)
-				.forEach(event -> event.onPreInit(configs));
+			.forEach(event -> event.onPreInit(configs));
 		//noinspection removal - we still need to call it
 		Bukkit.getPluginManager().callEvent(new ch.njol.skript.events.bukkit.PreScriptLoadEvent(configs));
 
 		ScriptInfo scriptInfo = new ScriptInfo();
 
-		List<CompletableFuture<LoadingScriptInfo>> scriptInfoFutures = new ArrayList<>();
-		for (Config config : configs) {
+		LoadingScriptInfo[] loaded = new LoadingScriptInfo[configs.size()];
+
+		List<CompletableFuture<Void>> scriptInfoFutures = new ArrayList<>();
+		for (int i = 0; i < configs.size(); i++) {
+			Config config = configs.get(i);
 			if (config == null)
 				throw new NullPointerException();
 
-			CompletableFuture<LoadingScriptInfo> future = makeFuture(() -> loadScript(config), openCloseable);
+			int index = i;
+			CompletableFuture<Void> future = makeFuture(() -> {
+				loaded[index] = loadScript(config);
+				return null;
+			}, openCloseable);
 
 			scriptInfoFutures.add(future);
 		}
 
 		return CompletableFuture.allOf(scriptInfoFutures.toArray(new CompletableFuture[0]))
 			.thenApply(ignored -> {
-				List<LoadingScriptInfo> scripts = scriptInfoFutures.stream()
-						.map(CompletableFuture::join)
-						.toList();
-				for (LoadingScriptInfo info : scripts)
+				List<LoadingScriptInfo> scripts = new ArrayList<>();
+				for (LoadingScriptInfo info : loaded) {
+					scripts.add(info);
 					scriptInfo.add(new ScriptInfo(1, info.structures.size()));
+				}
 
 				// TODO in the future this won't work when parallel loading is fixed
 				// It does now though so let's avoid calling getParser() a bunch.
@@ -560,12 +557,12 @@ public class ScriptLoader {
 					// this nest of pairs is terrible, but we need to keep the reference to the modifiable structures list
 					record LoadingStructure (LoadingScriptInfo loadingScriptInfo, Structure structure) {}
 					List<LoadingStructure> loadingStructures = scripts.stream()
-							.flatMap(info -> { // Flatten each entry down to a stream of Script-Structure pairs
-								return info.structures.stream()
-										.map(structure -> new LoadingStructure(info, structure));
-							})
-							.sorted(Comparator.comparing(pair -> pair.structure().getPriority()))
-							.collect(Collectors.toCollection(ArrayList::new));
+						.flatMap(info -> { // Flatten each entry down to a stream of Script-Structure pairs
+							return info.structures.stream()
+								.map(structure -> new LoadingStructure(info, structure));
+						})
+						.sorted(Comparator.comparing(pair -> pair.structure().getPriority()))
+						.collect(Collectors.toCollection(ArrayList::new));
 
 					// pre-loading
 					loadingStructures.removeIf(loadingStructure -> {
@@ -747,17 +744,13 @@ public class ScriptLoader {
 			disabledScripts.remove(disabledFile);
 
 			// Add to loaded files to use for future reloads
-			String name = normalizeScriptName(script.getConfig().getFileName());
-			if (name == null)
-				throw new IllegalStateException("Script " + script + " has an illegal or null name!");
 			loadedScripts.add(script);
-			scriptsByName.put(name, script);
 
 			ScriptLoader.eventRegistry().events(ScriptInitEvent.class)
-					.forEach(event -> event.onInit(script));
+				.forEach(event -> event.onInit(script));
 			return null;
 		};
-		if (isAsync()) { // Need to delegate to main thread
+		if (isLoaderThread()) { // Need to delegate to main thread
 			Task.callSync(callable);
 		} else { // We are in main thread, execute immediately
 			try {
@@ -843,7 +836,7 @@ public class ScriptLoader {
 
 		try {
 			String name = Skript.getInstance().getDataFolder().toPath().toAbsolutePath()
-					.resolve(Skript.SCRIPTSFOLDER).relativize(file.toPath().toAbsolutePath()).toString();
+				.resolve(Skript.SCRIPTSFOLDER).relativize(file.toPath().toAbsolutePath()).toString();
 			return loadStructure(Files.newInputStream(file.toPath()), name);
 		} catch (IOException e) {
 			Skript.error("Could not load " + file.getName() + ": " + ExceptionUtils.toString(e));
@@ -952,10 +945,6 @@ public class ScriptLoader {
 			script.clearData();
 			script.invalidate();
 			loadedScripts.remove(script); // We just unloaded it, so...
-			String name = normalizeScriptName(script.getConfig().getFileName());
-			assert name != null;
-			// only remove our own entry; a reload may have already registered the new script
-			scriptsByName.remove(name, script);
 			File scriptFile = script.getConfig().getFile();
 			assert scriptFile != null;
 			disabledScripts.add(new File(scriptFile.getParentFile(), DISABLED_SCRIPT_PREFIX + scriptFile.getName()));
@@ -1077,7 +1066,7 @@ public class ScriptLoader {
 				}
 
 				if (Skript.debug() || subNode.debug())
-					Skript.debug(TextComponentParser.instance().escape(parser.getIndentation() + item.toString(null, true)));
+					Skript.debug(parser.getIndentation() + item.toString(null, true));
 
 				items.add(item);
 			} else if (subNode instanceof SectionNode subSection) {
@@ -1150,7 +1139,7 @@ public class ScriptLoader {
 					handler.clear();
 					handler.printLog();
 					if (item != null && (Skript.debug() || subNode.debug()))
-						Skript.debug(TextComponentParser.instance().escape(parser.getIndentation() + item.toString(null, true)));
+						Skript.debug(parser.getIndentation() + item.toString(null, true));
 					afterParse.printLog();
 				}
 
@@ -1159,10 +1148,7 @@ public class ScriptLoader {
 				continue;
 			}
 
-			if (executionStops
-					&& !SkriptConfig.disableUnreachableCodeWarnings.value()
-					&& parser.isActive()
-					&& !parser.getCurrentScript().suppressesWarning(ScriptWarning.UNREACHABLE_CODE)) {
+			if (executionStops && parser.isActive()) {
 				Skript.warning("Unreachable code. The previous statement stops further execution.");
 			}
 			executionStops = item.executionIntent() != null;
@@ -1336,41 +1322,35 @@ public class ScriptLoader {
 
 	/**
 	 * Gets a script's file from its name, if one exists.
-	 * This is simply a file lookup, and does not care if the script is loaded or not.
 	 *
 	 * @param script The script name/path
 	 * @return The script file, if one is found
 	 */
-	public static @Nullable File getScriptFileFromName(String script) {
-		return getScriptFileFromName(script, Skript.getInstance().getScriptsFolder());
-	}
-
-	/**
-	 * Gets a script's file from its name, if one exists.
-	 * This is simply a file lookup, and does not care if the script is loaded or not.
-	 *
-	 * @param script The script name/path
-	 * @return The script file, if one is found
-	 * @deprecated Use {@link #getScriptFileFromName(String)} instead.
-	 */
-	@Deprecated(since = "2.17.0", forRemoval = true)
-	public static @Nullable File getScriptFromName(String script) {
-		return getScriptFileFromName(script);
+	@Nullable
+	public static File getScriptFromName(String script) {
+		return getScriptFromName(script, Skript.getInstance().getScriptsFolder());
 	}
 
 	/**
 	 * Gets a script's file from its name and directory, if one exists.
-	 * This is simply a file lookup, and does not care if the script is loaded or not.
 	 *
 	 * @param script The script name/path
 	 * @param directory The scripts (or testing scripts) directory
 	 * @return The script file, if one is found
 	 */
 	@Nullable
-	public static File getScriptFileFromName(String script, File directory) {
-		script = normalizeScriptName(script);
-		if (script == null)
-			return null;
+	public static File getScriptFromName(String script, File directory) {
+		if (script.endsWith("/") || script.endsWith("\\")) { // Always allow '/' and '\' regardless of OS
+			script = script.replace('/', File.separatorChar).replace('\\', File.separatorChar);
+		} else if (!StringUtils.endsWithIgnoreCase(script, ".sk")) {
+			int dot = script.lastIndexOf('.');
+			if (dot > 0 && !script.substring(dot + 1).isEmpty())
+				return null;
+			script = script + ".sk";
+		}
+
+		if (script.startsWith(ScriptLoader.DISABLED_SCRIPT_PREFIX))
+			script = script.substring(ScriptLoader.DISABLED_SCRIPT_PREFIX_LENGTH);
 
 		File scriptFile = new File(directory, script);
 		if (!scriptFile.exists()) {
@@ -1379,82 +1359,15 @@ public class ScriptLoader {
 				return null;
 			}
 		}
-
-		if (FileUtils.containsSymlink(scriptFile.toPath(), directory.toPath())) {
-			return scriptFile.getAbsoluteFile();
-		}
-
 		try {
 			// Unless it's a test, check if the user is asking for a script in the scripts folder
 			// and not something outside Skript's domain.
-			if (TestMode.ENABLED || scriptFile.getCanonicalPath().startsWith(directory.getCanonicalPath() + File.separator))
+			if (scriptFile.getCanonicalPath().startsWith(directory.getCanonicalPath() + File.separator))
 				return scriptFile.getCanonicalFile();
 			return null;
 		} catch (IOException e) {
 			throw Skript.exception(e, "An exception occurred while trying to get the script file from the string '" + script + "'");
 		}
-	}
-
-	/**
-	 * Gets a script's file from its name and directory, if one exists.
-	 * This is simply a file lookup, and does not care if the script is loaded or not.
-	 *
-	 * @param script    The script name/path
-	 * @param directory The scripts (or testing scripts) directory
-	 * @return The script file, if one is found
-	 * @deprecated Use {@link #getScriptFileFromName(String, File)} instead.
-	 */
-	@Deprecated(since = "2.17.0", forRemoval = true)
-	public static @Nullable File getScriptFromName(String script, File directory) {
-		return getScriptFileFromName(script, directory);
-	}
-
-	/**
-	 * Searches the loaded scripts for the one with the provided name.
-	 * <p>
-	 * Unlike {@link #getScriptFileFromName(String)} this never touches the filesystem, but it can
-	 * only find scripts that are currently loaded. Prefer this method when a {@link Script} is
-	 * what you need, as the file-based lookup requires several filesystem operations.
-	 * </p>
-	 *
-	 * @param name The script's name, relative to the scripts folder, with or without the
-	 *             '.sk' extension. Both '/' and '\' are accepted as separators, regardless of OS.
-	 * @return The loaded script with the provided name, or null if no such script is loaded.
-	 */
-	public static @Nullable Script getLoadedScriptFromName(@Nullable String name) {
-		name = normalizeScriptName(name);
-		if (name == null)
-			return null;
-		return scriptsByName.get(name);
-	}
-
-	/**
-	 * Normalises a script name into the form used as a key in {@link #scriptsByName},
-	 * which is the script's path relative to the scripts folder.
-	 * <p>
-	 * If the provided name ends in a file separator character (e.g. /), the returned name
-	 * will not have .sk appended.
-	 *
-	 * @param name The name to normalise.
-	 * @return The normalised name, or null if the provided name cannot denote a script.
-	 */
-	private static @Nullable String normalizeScriptName(@Nullable String name) {
-		if (name == null || name.isEmpty())
-			return null;
-
-		if (name.endsWith("/") || name.endsWith("\\")) { // Always allow '/' and '\' regardless of OS
-			name = name.replace('/', File.separatorChar).replace('\\', File.separatorChar);
-		} else if (!StringUtils.endsWithIgnoreCase(name, ".sk")) {
-			int dot = name.lastIndexOf('.');
-			if (dot > 0 && !name.substring(dot + 1).isEmpty())
-				return null;
-			name = name + ".sk";
-		}
-
-		if (name.startsWith(ScriptLoader.DISABLED_SCRIPT_PREFIX))
-			name = name.substring(ScriptLoader.DISABLED_SCRIPT_PREFIX_LENGTH);
-
-		return name;
 	}
 
 }

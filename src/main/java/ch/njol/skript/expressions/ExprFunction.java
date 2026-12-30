@@ -16,7 +16,6 @@ import ch.njol.util.Kleenean;
 import ch.njol.util.coll.CollectionUtils;
 import org.bukkit.event.Event;
 import org.jetbrains.annotations.Nullable;
-import ch.njol.skript.registrations.experiments.ReflectionExperimentSyntax;
 import org.skriptlang.skript.lang.script.Script;
 
 import java.util.Objects;
@@ -27,7 +26,7 @@ import java.util.Objects;
 @Example("run {_function} with arguments 13 and true")
 @Since("2.10")
 @SuppressWarnings("rawtypes")
-public class ExprFunction extends SimpleExpression<DynamicFunctionReference> implements ReflectionExperimentSyntax {
+public class ExprFunction extends SimpleExpression<DynamicFunctionReference> {
 
 	static {
 		Skript.registerExpression(ExprFunction.class, DynamicFunctionReference.class, ExpressionType.COMBINED,

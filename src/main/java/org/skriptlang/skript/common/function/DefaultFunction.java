@@ -33,8 +33,8 @@ import org.skriptlang.skript.common.function.Parameter.Modifier;
  * @see #builder(SkriptAddon, String, Class)
  */
 public sealed interface DefaultFunction<T>
-		extends Function<T>, Documentable
-		permits DefaultFunctionImpl {
+	extends Function<T>, Documentable
+	permits DefaultFunctionImpl {
 
 	/**
 	 * Creates a new builder for a function.

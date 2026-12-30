@@ -69,12 +69,12 @@ final class DefaultSyntaxInfosImpl {
 		@Override
 		public String toString() {
 			return MoreObjects.toStringHelper(this)
-					.add("origin", origin())
-					.add("type", type())
-					.add("patterns", patterns())
-					.add("priority", priority())
-					.add("returnType", returnType())
-					.toString();
+				.add("origin", origin())
+				.add("type", type())
+				.add("patterns", patterns())
+				.add("priority", priority())
+				.add("returnType", returnType())
+				.toString();
 		}
 
 		/**
@@ -168,12 +168,12 @@ final class DefaultSyntaxInfosImpl {
 		@Override
 		public String toString() {
 			return MoreObjects.toStringHelper(this)
-					.add("origin", origin())
-					.add("type", type())
-					.add("patterns", patterns())
-					.add("priority", priority())
-					.add("entryValidator", entryValidator())
-					.toString();
+				.add("origin", origin())
+				.add("type", type())
+				.add("patterns", patterns())
+				.add("priority", priority())
+				.add("entryValidator", entryValidator())
+				.toString();
 		}
 
 		/**

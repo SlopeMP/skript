@@ -1,9 +1,27 @@
+/**
+ *   This file is part of Skript.
+ *
+ *  Skript is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 3 of the License, or
+ *  (at your option) any later version.
+ *
+ *  Skript is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *  GNU General Public License for more details.
+ *
+ *  You should have received a copy of the GNU General Public License
+ *  along with Skript.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ * Copyright Peter Güttinger, SkriptLang team and contributors
+ */
 package ch.njol.skript.expressions;
 
 import ch.njol.skript.Skript;
 import ch.njol.skript.config.Node;
 import ch.njol.skript.doc.Description;
-import ch.njol.skript.doc.Example;
+import ch.njol.skript.doc.Examples;
 import ch.njol.skript.doc.Name;
 import ch.njol.skript.doc.Since;
 import ch.njol.skript.lang.Expression;
@@ -16,18 +34,18 @@ import ch.njol.skript.log.SkriptLogger;
 import ch.njol.util.Kleenean;
 import com.google.common.collect.Iterators;
 import org.bukkit.event.Event;
-import org.jetbrains.annotations.Nullable;
+import org.eclipse.jdt.annotation.Nullable;
 
 import java.util.Iterator;
 import java.util.stream.LongStream;
 
 @Name("X Times")
 @Description({"Integers between 1 and X, used in loops to loop X times."})
-@Example("""
-	loop 20 times:
-		broadcast "%21 - loop-number% seconds left.."
-		wait 1 second
-	""")
+@Examples({
+	"loop 20 times:",
+	"\tbroadcast \"%21 - loop-number% seconds left..\"",
+	"\twait 1 second"
+})
 @Since("1.4.6")
 public class ExprTimes extends SimpleExpression<Long> {
 
@@ -101,12 +119,6 @@ public class ExprTimes extends SimpleExpression<Long> {
 	@Override
 	public Class<? extends Long> getReturnType() {
 		return Long.class;
-	}
-
-	@Override
-	public Expression<? extends Long> simplify() {
-		// intentionally not simplified as it would be more work than using the iterator.
-		return this;
 	}
 
 	@Override

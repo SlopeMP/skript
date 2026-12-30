@@ -11,11 +11,11 @@ import ch.njol.skript.lang.ExpressionType;
 import ch.njol.skript.lang.Literal;
 import ch.njol.skript.lang.SkriptParser.ParseResult;
 import ch.njol.skript.lang.VariableString;
+import ch.njol.skript.lang.simplification.SimplifiedLiteral;
 import ch.njol.skript.util.Date;
 import ch.njol.util.Kleenean;
 import org.bukkit.event.Event;
 import org.jetbrains.annotations.Nullable;
-import ch.njol.skript.lang.simplification.SimplifiedLiteral;
 
 import java.text.SimpleDateFormat;
 
@@ -32,9 +32,9 @@ import java.text.SimpleDateFormat;
 	""")
 @Since("2.2-dev31, 2.7 (support variables in format)")
 public class ExprFormatDate extends PropertyExpression<Date, String> {
-	
+
 	private static final SimpleDateFormat DEFAULT_FORMAT = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss z");
-	
+
 	static {
 		Skript.registerExpression(ExprFormatDate.class, String.class, ExpressionType.PROPERTY,
 			"%dates% formatted [human-readable] [(with|as) %-string%]",

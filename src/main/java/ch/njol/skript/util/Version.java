@@ -1,6 +1,24 @@
+/**
+ *   This file is part of Skript.
+ *
+ *  Skript is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 3 of the License, or
+ *  (at your option) any later version.
+ *
+ *  Skript is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *  GNU General Public License for more details.
+ *
+ *  You should have received a copy of the GNU General Public License
+ *  along with Skript.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ * Copyright Peter Güttinger, SkriptLang team and contributors
+ */
 package ch.njol.skript.util;
 
-import org.jetbrains.annotations.Nullable;
+import org.eclipse.jdt.annotation.Nullable;
 
 import java.io.Serializable;
 import java.util.Arrays;
@@ -72,61 +90,58 @@ public class Version implements Serializable, Comparable<Version> {
 			if (get(i) < other.get(i))
 				return -1;
 		}
-		return comparePostfixes(postfix, other.postfix);
+
+		if (postfix == null)
+			return other.postfix == null ? 0 : 1;
+		if (other.postfix == null)
+			return -1;
+		return comparePostfix(postfix, other.postfix);
 	}
 
-	private static int comparePostfixes(@Nullable String postfixA, @Nullable String postfixB) {
-		// lowercase
-		postfixA = postfixA == null ? null : postfixA.toLowerCase();
-		postfixB = postfixB == null ? null : postfixB.toLowerCase();
-
-		// X.x.x vs X.X.X-postfix or vice versa
-		// pre, beta, and alpha are considered "smaller" than no postfix
-		// nightly is considered "larger" than no postfix, as it tends to be a cutting-edge build built on top of the no postfix version
-		if (postfixA == null && postfixB == null)
+	/**
+	 * Compares pre-release suffixes identifier by identifier (split on {@code '.'}).
+	 * Digit-only parts are compared as integers so {@code alpha.9} is less than {@code alpha.10}.
+	 * Non-numeric parts are compared lexicographically, so {@code alpha} is less than {@code beta}
+	 * without naming those channels.
+	 */
+	private static int comparePostfix(String a, String b) {
+		if (a.equals(b))
 			return 0;
-		if (postfixA == null) {
-			if (postfixB.startsWith("nightly"))
+		String[] aParts = a.split("\\.", -1);
+		String[] bParts = b.split("\\.", -1);
+		int length = Math.max(aParts.length, bParts.length);
+		for (int i = 0; i < length; i++) {
+			if (i >= aParts.length)
 				return -1;
-			return 1;
-		} else if (postfixB == null) {
-			if (postfixA.startsWith("nightly"))
+			if (i >= bParts.length)
 				return 1;
-			return -1;
+			int cmp = compareIdentifier(aParts[i], bParts[i]);
+			if (cmp != 0)
+				return cmp;
 		}
-
-		// X.X.X-postfixA vs X.X.X-postfixB
-		// ordering: alphaX < betaX < preX < nightly
-		// X is an optional number, e.g. alpha1, beta2, pre3, which is compared numerically
-
-		// check for nightly
-		if (postfixA.startsWith("nightly")) {
-			return postfixB.startsWith("nightly") ? 0 : 1;
-		} else if (postfixB.startsWith("nightly")) {
-			return -1;
-		}
-
-		// check for alpha, beta, pre
-		String[] prefixes = { "pre", "beta", "alpha" };
-		for (String prefix : prefixes) {
-			boolean aStarts = postfixA.startsWith(prefix);
-			boolean bStarts = postfixB.startsWith(prefix);
-			if (aStarts || bStarts) {
-				if (aStarts && bStarts) {
-					// both have the same prefix, compare the numbers after it
-					String aNumberStr = postfixA.substring(prefix.length()).trim().split("-")[0];
-					String bNumberStr = postfixB.substring(prefix.length()).trim().split("-")[0];
-					int aNumber = Math.abs(Utils.parseInt(aNumberStr));
-					int bNumber = Math.abs(Utils.parseInt(bNumberStr));
-					return Integer.compare(aNumber, bNumber);
-				} else {
-					// one has the prefix, the other doesn't
-					return aStarts ? 1 : -1;
-				}
-			}
-		}
-		// cannot determine order, consider equal
 		return 0;
+	}
+
+	private static int compareIdentifier(String a, String b) {
+		boolean aNumeric = isNumeric(a);
+		boolean bNumeric = isNumeric(b);
+		if (aNumeric && bNumeric)
+			return Integer.compare(Integer.parseInt(a), Integer.parseInt(b));
+		if (aNumeric)
+			return -1;
+		if (bNumeric)
+			return 1;
+		return a.compareTo(b);
+	}
+
+	private static boolean isNumeric(String s) {
+		if (s.isEmpty())
+			return false;
+		for (int i = 0; i < s.length(); i++) {
+			if (!Character.isDigit(s.charAt(i)))
+				return false;
+		}
+		return true;
 	}
 
 	/**

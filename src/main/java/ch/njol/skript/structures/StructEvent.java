@@ -1,7 +1,9 @@
 package ch.njol.skript.structures;
 
 import ch.njol.skript.Skript;
-import ch.njol.skript.doc.*;
+import ch.njol.skript.doc.Description;
+import ch.njol.skript.doc.Example;
+import ch.njol.skript.doc.Name;
 import ch.njol.skript.lang.Literal;
 import ch.njol.skript.lang.SkriptEvent;
 import ch.njol.skript.lang.SkriptEvent.ListeningBehavior;
@@ -53,12 +55,11 @@ import java.util.Locale;
 	on join with priority highest:
 		# called last
 	""")
-@Since({"1.0", "2.6 (per-event priority)", "2.9 (listening to cancellable events)"})
 public class StructEvent extends Structure {
 
 	static {
 		Skript.registerStructure(StructEvent.class,
-				"[on] [:uncancelled|:cancelled|any:(any|all)] <.+> [priority:with priority (:(lowest|low|normal|high|highest|monitor))]");
+			"[on] [:uncancelled|:cancelled|any:(any|all)] <.+> [priority:with priority (:(lowest|low|normal|high|highest|monitor))]");
 	}
 
 	private SkriptEvent event;
@@ -162,13 +163,13 @@ public class StructEvent extends Structure {
 		public ListeningBehavior getListenerBehavior() {
 			return behavior;
 		}
-      
-    	/**
+
+		/**
 		 * Clears all event-specific data from this instance.
 		 */
 		public void clear() {
 			priority = null;
-      		behavior = null;
+			behavior = null;
 		}
 
 	}

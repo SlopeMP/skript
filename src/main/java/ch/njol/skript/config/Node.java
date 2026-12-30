@@ -1,11 +1,9 @@
 package ch.njol.skript.config;
 
 import ch.njol.skript.Skript;
-import ch.njol.skript.lang.util.common.AnyNamed;
 import ch.njol.skript.log.SkriptLogger;
 import ch.njol.util.NonNullPair;
 import ch.njol.util.StringUtils;
-import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.skriptlang.skript.util.Validated;
@@ -14,7 +12,7 @@ import java.io.PrintWriter;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-public abstract class Node implements AnyNamed, Validated, NodeNavigator {
+public abstract class Node implements Validated, NodeNavigator {
 
 	@Nullable
 	protected String key;
@@ -238,8 +236,8 @@ public abstract class Node implements AnyNamed, Validated, NodeNavigator {
 		// Print the line caused the issue for diagnosing (will be very long most probably), in case of someone pasting this in an issue and not providing the code.
 		Skript.error(line);
 
-		// If debugging, print the whole stack trace.
-		if (Skript.debug()) {
+		// If testing (assertions enabled) - print the whole stack trace.
+		if (Skript.testing()) {
 			Skript.exception(e);
 		}
 
@@ -247,7 +245,7 @@ public abstract class Node implements AnyNamed, Validated, NodeNavigator {
 	}
 
 	@Nullable
-	public String getComment() {
+	protected String getComment() {
 		return comment;
 	}
 
@@ -260,7 +258,7 @@ public abstract class Node implements AnyNamed, Validated, NodeNavigator {
 		return Math.max(0, l - 1);
 	}
 
-	public String getIndentation() {
+	protected String getIndentation() {
 		return StringUtils.multiply(config.getIndentation(), getLevel());
 	}
 
@@ -485,11 +483,6 @@ public abstract class Node implements AnyNamed, Validated, NodeNavigator {
 			return new String[0];
 
 		return path.toArray(new String[0]);
-	}
-
-	@Override
-	public @Nullable String name() {
-		return this.getKey();
 	}
 
 	@Override

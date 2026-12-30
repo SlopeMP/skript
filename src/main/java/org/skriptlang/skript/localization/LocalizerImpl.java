@@ -17,8 +17,8 @@ final class LocalizerImpl implements Localizer {
 	private String dataFileDirectory;
 
 	@Override
-	public void setSourceDirectories(String languageFileDirectory, @Nullable String dataFileDirectory) {
-		if (this.languageFileDirectory != null) {
+	public void setSourceDirectories(String languageFileDirectory, @Nullable String dataFileDirectory, boolean unsafe) {
+		if (!unsafe && this.languageFileDirectory != null) {
 			throw new SkriptAPIException("A localizer's source directories may only be set once.");
 		}
 		this.languageFileDirectory = languageFileDirectory;
@@ -50,7 +50,7 @@ final class LocalizerImpl implements Localizer {
 		}
 
 		@Override
-		public void setSourceDirectories(String languageFileDirectory, @Nullable String dataFileDirectory) {
+		public void setSourceDirectories(String languageFileDirectory, @Nullable String dataFileDirectory, boolean unsafe) {
 			throw new UnsupportedOperationException("Cannot set the source directories of an unmodifiable Localizer.");
 		}
 
@@ -67,11 +67,6 @@ final class LocalizerImpl implements Localizer {
 		@Override
 		public @Nullable String translate(String key) {
 			return localizer.translate(key);
-		}
-
-		@Override
-		public Localizer unmodifiableView() {
-			return this;
 		}
 
 	}

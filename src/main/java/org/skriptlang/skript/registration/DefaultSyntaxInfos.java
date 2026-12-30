@@ -32,7 +32,7 @@ public sealed interface DefaultSyntaxInfos permits SyntaxInfo {
 		 */
 		@Contract("_, _, _ , _-> new")
 		static <E extends ch.njol.skript.lang.Expression<R>, R> Expression<E, R> simple(Class<E> expressionClass,
-			Supplier<E> instanceSupplier, Class<R> returnType, String... patterns) {
+																						Supplier<E> instanceSupplier, Class<R> returnType, String... patterns) {
 			return builder(expressionClass, returnType)
 				.supplier(instanceSupplier)
 				.addPatterns(patterns)
@@ -138,7 +138,7 @@ public sealed interface DefaultSyntaxInfos permits SyntaxInfo {
 		 */
 		@Contract("_, _, _ -> new")
 		static <E extends org.skriptlang.skript.lang.structure.Structure> Structure<E> simple(Class<E> structureClass,
-			Supplier<E> instanceSupplier, String... patterns) {
+																							  Supplier<E> instanceSupplier, String... patterns) {
 			return builder(structureClass)
 				.supplier(instanceSupplier)
 				.addPatterns(patterns)

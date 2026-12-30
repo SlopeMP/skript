@@ -1,19 +1,22 @@
 package ch.njol.skript.lang;
 
+import com.google.common.collect.MapMaker;
 import org.bukkit.event.Event;
 
 import java.util.Map;
-import java.util.WeakHashMap;
 
 /**
  * Represents a loop section.
- * 
+ *
  * @see ch.njol.skript.sections.SecWhile
  * @see ch.njol.skript.sections.SecLoop
  */
 public abstract class LoopSection extends Section implements SyntaxElement, Debuggable, SectionExitHandler {
 
-	protected final transient Map<Event, Long> currentLoopCounter = new WeakHashMap<>();
+	protected final transient Map<Event, Long> currentLoopCounter = new MapMaker()
+		.weakKeys()
+		.concurrencyLevel(8)
+		.makeMap();
 
 	/**
 	 * @param event The event where the loop is used to return its loop iterations

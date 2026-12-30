@@ -17,10 +17,13 @@
  * Copyright Peter Güttinger, SkriptLang team and contributors
  */
 /**
- * Contains the default effects of Skript.
+ * Contains the default expression of Skript.
  * 
  * @author Peter Güttinger
  */
+@NonNullByDefault({DefaultLocation.PARAMETER, DefaultLocation.RETURN_TYPE, DefaultLocation.FIELD})
 package ch.njol.skript.effects;
 
+import org.eclipse.jdt.annotation.DefaultLocation;
+import org.eclipse.jdt.annotation.NonNullByDefault;
 

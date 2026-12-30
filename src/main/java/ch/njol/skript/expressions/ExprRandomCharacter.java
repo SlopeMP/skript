@@ -2,7 +2,7 @@ package ch.njol.skript.expressions;
 
 import ch.njol.skript.Skript;
 import ch.njol.skript.doc.Description;
-import ch.njol.skript.doc.Example;
+import ch.njol.skript.doc.Examples;
 import ch.njol.skript.doc.Name;
 import ch.njol.skript.doc.Since;
 import ch.njol.skript.lang.Expression;
@@ -12,7 +12,7 @@ import ch.njol.skript.lang.SkriptParser.ParseResult;
 import ch.njol.skript.lang.util.SimpleExpression;
 import ch.njol.util.Kleenean;
 import org.bukkit.event.Event;
-import org.jetbrains.annotations.Nullable;
+import org.eclipse.jdt.annotation.Nullable;
 
 import java.util.Random;
 import java.util.concurrent.ThreadLocalRandom;
@@ -23,14 +23,16 @@ import java.util.concurrent.ThreadLocalRandom;
 	"This expression uses the Unicode numerical code of a character to determine which characters are between the two given characters.",
 	"If strings of more than one character are given, only the first character of each is used."
 })
-@Example("set {_captcha} to join (5 random characters between \"a\" and \"z\") with \"\"")
-@Example("send 3 random alphanumeric characters between \"0\" and \"z\"")
+@Examples({
+	"set {_captcha} to join (5 random characters between \"a\" and \"z\") with \"\"",
+	"send 3 random alphanumeric characters between \"0\" and \"z\""
+})
 @Since("2.8.0")
 public class ExprRandomCharacter extends SimpleExpression<String> {
 
 	static {
 		Skript.registerExpression(ExprRandomCharacter.class, String.class, ExpressionType.COMBINED,
-				"[a|%-integer%] random [:alphanumeric] character[s] (from|between) %string% (to|and) %string%");
+			"[a|%-integer%] random [:alphanumeric] character[s] (from|between) %string% (to|and) %string%");
 	}
 
 	@Nullable

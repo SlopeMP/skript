@@ -1,7 +1,11 @@
 package ch.njol.skript.effects;
 
 import ch.njol.skript.Skript;
-import ch.njol.skript.doc.*;
+import ch.njol.skript.doc.Description;
+import ch.njol.skript.doc.Example;
+import ch.njol.skript.doc.Keywords;
+import ch.njol.skript.doc.Name;
+import ch.njol.skript.doc.Since;
 import ch.njol.skript.lang.Effect;
 import ch.njol.skript.lang.Expression;
 import ch.njol.skript.lang.ExpressionList;
@@ -11,7 +15,6 @@ import ch.njol.skript.util.LiteralUtils;
 import ch.njol.util.Kleenean;
 import org.bukkit.event.Event;
 import org.jetbrains.annotations.Nullable;
-import ch.njol.skript.registrations.experiments.ReflectionExperimentSyntax;
 import org.skriptlang.skript.util.Executable;
 
 @Name("Run")
@@ -24,7 +27,7 @@ import org.skriptlang.skript.util.Executable;
 @Since("2.10")
 @Keywords({"run", "execute", "reflection", "function"})
 @SuppressWarnings({"rawtypes", "unchecked"})
-public class EffRun extends Effect implements ReflectionExperimentSyntax {
+public class EffRun extends Effect {
 
 	static {
 		Skript.registerEffect(EffRun.class,
@@ -46,8 +49,8 @@ public class EffRun extends Effect implements ReflectionExperimentSyntax {
 		if (hasArguments) {
 			this.arguments = LiteralUtils.defendExpression(expressions[1]);
 			Expression<?>[] arguments;
-			if (this.arguments instanceof ExpressionList<?>) {
-				arguments = ((ExpressionList<?>) this.arguments).getExpressions();
+			if (this.arguments instanceof ExpressionList<?> list) {
+				arguments = list.getExpressions();
 			} else {
 				arguments = new Expression[]{this.arguments};
 			}
@@ -66,10 +69,9 @@ public class EffRun extends Effect implements ReflectionExperimentSyntax {
 			return;
 		Object[] arguments;
 		if (task instanceof DynamicFunctionReference<?> reference) {
-			Expression<?> validated = reference.validate(input);
-			if (validated == null)
+			arguments = reference.evaluate(input, event);
+			if (arguments == null)
 				return;
-			arguments = validated.getArray(event);
 		} else if (hasArguments) {
 			arguments = this.arguments.getArray(event);
 		} else {

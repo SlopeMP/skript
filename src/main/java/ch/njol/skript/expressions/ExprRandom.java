@@ -1,18 +1,9 @@
 package ch.njol.skript.expressions;
 
-import java.lang.reflect.Array;
-import java.util.Arrays;
-import java.util.List;
-import java.util.Objects;
-import java.util.stream.Collectors;
-
-import org.bukkit.event.Event;
-import org.jetbrains.annotations.Nullable;
-
 import ch.njol.skript.Skript;
 import ch.njol.skript.classes.ClassInfo;
 import ch.njol.skript.doc.Description;
-import ch.njol.skript.doc.Example;
+import ch.njol.skript.doc.Examples;
 import ch.njol.skript.doc.Name;
 import ch.njol.skript.doc.Since;
 import ch.njol.skript.lang.Expression;
@@ -24,11 +15,21 @@ import ch.njol.skript.lang.util.SimpleExpression;
 import ch.njol.skript.util.LiteralUtils;
 import ch.njol.util.Kleenean;
 import ch.njol.util.coll.CollectionUtils;
+import org.bukkit.event.Event;
+import org.eclipse.jdt.annotation.Nullable;
+
+import java.lang.reflect.Array;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Objects;
+import java.util.stream.Collectors;
 
 @Name("Random")
 @Description("Gets a random item out of a set, e.g. a random player out of all players online.")
-@Example("give a diamond to a random player out of all players")
-@Example("give a random item out of all items to the player")
+@Examples({
+	"give a diamond to a random player out of all players",
+	"give a random item out of all items to the player"
+})
 @Since("1.4.9")
 public class ExprRandom extends SimpleExpression<Object> {
 
@@ -46,9 +47,9 @@ public class ExprRandom extends SimpleExpression<Object> {
 			if (expr instanceof ExpressionList) {
 				Class<?> type = (((Literal<ClassInfo<?>>) exprs[0]).getSingle()).getC();
 				List<Expression<?>> list = Arrays.stream(((ExpressionList<?>) expr).getExpressions())
-						.map(expression -> (Expression<?>) expression.getConvertedExpression(type))
-						.filter(Objects::nonNull)
-						.collect(Collectors.toList());
+												 .map(expression -> (Expression<?>) expression.getConvertedExpression(type))
+												 .filter(Objects::nonNull)
+												 .collect(Collectors.toList());
 				if (list.isEmpty()) {
 					Skript.error("There are no objects of type '" + exprs[0].toString() + "' in the list " + exprs[1].toString());
 					return false;

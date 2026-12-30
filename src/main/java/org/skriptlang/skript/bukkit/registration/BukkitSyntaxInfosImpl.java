@@ -11,13 +11,7 @@ import org.skriptlang.skript.docs.Origin;
 import org.skriptlang.skript.registration.SyntaxInfo;
 import org.skriptlang.skript.util.Priority;
 
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.Collections;
-import java.util.List;
-import java.util.Locale;
-import java.util.Objects;
-import java.util.SequencedCollection;
+import java.util.*;
 import java.util.function.Supplier;
 
 final class BukkitSyntaxInfosImpl {
@@ -45,8 +39,8 @@ final class BukkitSyntaxInfosImpl {
 			this.listeningBehavior = listeningBehavior;
 			this.name = name.startsWith("*") ? name.substring(1) : "On " + name;
 			this.id = name.toLowerCase(Locale.ENGLISH)
-					.replaceAll("[#'\"<>/&]", "")
-					.replaceAll("\\s+", "_");
+				.replaceAll("[#'\"<>/&]", "")
+				.replaceAll("\\s+", "_");
 			this.documentationId = documentationId;
 			this.since = ImmutableList.copyOf(since);
 			this.description = ImmutableList.copyOf(description);
@@ -140,10 +134,10 @@ final class BukkitSyntaxInfosImpl {
 			}
 			// compare known data
 			return type() == info.type() &&
-					Objects.equals(patterns(), info.patterns()) &&
-					Objects.equals(priority(), info.priority()) &&
-					Objects.equals(name(), info.name()) &&
-					Objects.equals(events(), info.events());
+				Objects.equals(patterns(), info.patterns()) &&
+				Objects.equals(priority(), info.priority()) &&
+				Objects.equals(name(), info.name()) &&
+				Objects.equals(events(), info.events());
 		}
 
 		@Override
@@ -154,13 +148,13 @@ final class BukkitSyntaxInfosImpl {
 		@Override
 		public String toString() {
 			return MoreObjects.toStringHelper(this)
-					.add("origin", origin())
-					.add("type", type())
-					.add("patterns", patterns())
-					.add("priority", priority())
-					.add("name", name())
-					.add("events", events())
-					.toString();
+				.add("origin", origin())
+				.add("type", type())
+				.add("patterns", patterns())
+				.add("priority", priority())
+				.add("name", name())
+				.add("events", events())
+				.toString();
 		}
 
 		//

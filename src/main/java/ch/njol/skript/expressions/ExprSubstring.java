@@ -4,14 +4,12 @@ import ch.njol.skript.Skript;
 import ch.njol.skript.doc.*;
 import ch.njol.skript.lang.Expression;
 import ch.njol.skript.lang.ExpressionType;
-import ch.njol.skript.lang.Literal;
 import ch.njol.skript.lang.SkriptParser.ParseResult;
 import ch.njol.skript.lang.util.SimpleExpression;
 import ch.njol.skript.lang.util.SimpleLiteral;
 import ch.njol.util.Kleenean;
 import org.bukkit.event.Event;
-import org.jetbrains.annotations.Nullable;
-import ch.njol.skript.lang.simplification.SimplifiedLiteral;
+import org.eclipse.jdt.annotation.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -21,27 +19,27 @@ import java.util.List;
  */
 @Name("Substring")
 @Description("Extracts part of a text. You can either get the first &lt;x&gt; characters, the last &lt;x&gt; characters, the character at index &lt;x&gt;, or the characters between indices &lt;x&gt; and &lt;y&gt;."
-		+ " The indices &lt;x&gt; and &lt;y&gt; should be between 1 and the <a href='#ExprLength'>length</a> of the text (other values will be fit into this range).")
+	+ " The indices &lt;x&gt; and &lt;y&gt; should be between 1 and the <a href='#ExprLength'>length</a> of the text (other values will be fit into this range).")
 @Keywords({"substring", "subtext"})
-@Example("set {_s} to the first 5 characters of the text argument")
-@Example("message \"%subtext of {_s} from characters 2 to (the length of {_s} - 1)%\" # removes the first and last character from {_s} and sends it to the player or console")
-@Example("set {_characters::*} to characters at 1, 2 and 7 in player's display name")
-@Example("send the last character of all players' names")
+@Examples({"set {_s} to the first 5 characters of the text argument",
+	"message \"%subtext of {_s} from characters 2 to (the length of {_s} - 1)%\" # removes the first and last character from {_s} and sends it to the player or console",
+	"set {_characters::*} to characters at 1, 2 and 7 in player's display name",
+	"send the last character of all players' names"})
 @Since("2.1, 2.5.2 (character at, multiple strings support)")
 public class ExprSubstring extends SimpleExpression<String> {
 	static {
 		Skript.registerExpression(ExprSubstring.class, String.class, ExpressionType.COMBINED,
-				"[the] (part|sub[ ](text|string)) of %strings% (between|from) (ind(ex|ices)|character[s]|) %number% (and|to) (index|character|) %number%",
-				"[the] (1¦first|2¦last) [%-number%] character[s] of %strings%", "[the] %number% (1¦first|2¦last) characters of %strings%",
-				"[the] character[s] at [(index|position|indexes|indices|positions)] %numbers% (in|of) %strings%");
+			"[the] (part|sub[ ](text|string)) of %strings% (between|from) (ind(ex|ices)|character[s]|) %number% (and|to) (index|character|) %number%",
+			"[the] (1¦first|2¦last) [%-number%] character[s] of %strings%", "[the] %number% (1¦first|2¦last) characters of %strings%",
+			"[the] character[s] at [index|position|indexes|indices|positions] %numbers% (in|of) %strings%");
 	}
-	
+
 	@SuppressWarnings("null")
 	private Expression<String> string;
 	@Nullable
 	private Expression<Number> start, end;
 	private boolean usedSubstring;
-	
+
 	@SuppressWarnings({"unchecked", "null"})
 	@Override
 	public boolean init(final Expression<?>[] exprs, final int matchedPattern, final Kleenean isDelayed, final ParseResult parseResult) {
@@ -52,7 +50,7 @@ public class ExprSubstring extends SimpleExpression<String> {
 		assert end != null || start != null;
 		return true;
 	}
-	
+
 	@Override
 	@Nullable
 	@SuppressWarnings("null")
@@ -82,25 +80,16 @@ public class ExprSubstring extends SimpleExpression<String> {
 		}
 		return parts.toArray(new String[parts.size()]);
 	}
-	
+
 	@Override
 	@SuppressWarnings("null")
 	public boolean isSingle() {
 		return string.isSingle() && (start == null || start.isSingle());
 	}
-	
+
 	@Override
 	public Class<? extends String> getReturnType() {
 		return String.class;
-	}
-
-	@Override
-	public Expression<? extends String> simplify() {
-		if (string instanceof Literal<String>
-			&& (start == null || start instanceof Literal<Number>)
-			&& (end == null || end instanceof Literal<Number>))
-			return SimplifiedLiteral.fromExpression(this);
-		return this;
 	}
 
 	@Override
@@ -118,5 +107,5 @@ public class ExprSubstring extends SimpleExpression<String> {
 			return "the character at " + (start.isSingle() ? "index " : "indexes ") + start.toString(e, debug) + " in " + string.toString(e, debug);
 		}
 	}
-	
+
 }

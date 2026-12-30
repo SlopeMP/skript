@@ -11,11 +11,11 @@ import org.skriptlang.skript.common.function.DefaultFunction;
  */
 @Deprecated(since = "2.13", forRemoval = true)
 public abstract class SimpleJavaFunction<T> extends JavaFunction<T> {
-	
+
 	public SimpleJavaFunction(Signature<T> sign) {
 		super(sign);
 	}
-	
+
 	public SimpleJavaFunction(String name, Parameter<?>[] parameters, ClassInfo<T> returnType, boolean single) {
 		super(name, parameters, returnType, single);
 	}
@@ -39,5 +39,5 @@ public abstract class SimpleJavaFunction<T> extends JavaFunction<T> {
 	}
 
 	public abstract T @Nullable [] executeSimple(Object[][] params);
-	
+
 }

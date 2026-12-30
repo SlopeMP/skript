@@ -64,8 +64,8 @@ public class ExprSortedList extends SimpleExpression<Object> implements KeyedIte
 	protected Object @Nullable [] get(Event event) {
 		try {
 			return list.stream(event)
-					.sorted(ExprSortedList::compare)
-					.toArray();
+				.sorted(ExprSortedList::compare)
+				.toArray();
 		} catch (IllegalArgumentException | ClassCastException e) {
 			return (Object[]) Array.newInstance(getReturnType(), 0);
 		}
@@ -95,13 +95,13 @@ public class ExprSortedList extends SimpleExpression<Object> implements KeyedIte
 			return Relation.get(((String) a).compareToIgnoreCase((String) b)).getRelation();
 		//noinspection unchecked
 		Comparator<A, B> comparator = Comparators.getComparator((Class<A>) a.getClass(), (Class<B>) b.getClass());
-        if (comparator != null && comparator.supportsOrdering())
+		if (comparator != null && comparator.supportsOrdering())
 			return comparator.compare(a, b).getRelation();
 		if (!(a instanceof Comparable))
 			throw new IllegalArgumentException("Cannot compare " + a.getClass());
 		//noinspection unchecked
 		return ((Comparable<B>) a).compareTo(b);
-    }
+	}
 
 	@Override
 	@SafeVarargs

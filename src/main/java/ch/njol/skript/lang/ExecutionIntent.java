@@ -10,11 +10,12 @@ import java.util.Objects;
 
 /**
  * Used to describe the intention of a {@link TriggerItem}.
+ * As of now, it is only used to tell whether the item halts the execution or not and print the appropriate warnings.
  *
  * @see TriggerItem#executionIntent()
  */
 public sealed interface ExecutionIntent extends Comparable<ExecutionIntent>
-		permits ExecutionIntent.StopTrigger, ExecutionIntent.StopSections {
+	permits ExecutionIntent.StopTrigger, ExecutionIntent.StopSections {
 
 	/**
 	 * Creates a new stop trigger intent.
@@ -131,8 +132,8 @@ public sealed interface ExecutionIntent extends Comparable<ExecutionIntent>
 		@Override
 		public String toString() {
 			return MoreObjects.toStringHelper(this)
-					.add("levels", levels)
-					.toString();
+							  .add("levels", levels)
+							  .toString();
 		}
 
 	}

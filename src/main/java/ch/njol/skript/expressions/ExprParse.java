@@ -1,19 +1,32 @@
+/**
+ *   This file is part of Skript.
+ *
+ *  Skript is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 3 of the License, or
+ *  (at your option) any later version.
+ *
+ *  Skript is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *  GNU General Public License for more details.
+ *
+ *  You should have received a copy of the GNU General Public License
+ *  along with Skript.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ * Copyright Peter Güttinger, SkriptLang team and contributors
+ */
 package ch.njol.skript.expressions;
 
 import ch.njol.skript.Skript;
 import ch.njol.skript.classes.ClassInfo;
 import ch.njol.skript.classes.Parser;
 import ch.njol.skript.doc.Description;
-import ch.njol.skript.doc.Example;
+import ch.njol.skript.doc.Examples;
 import ch.njol.skript.doc.Name;
 import ch.njol.skript.doc.Since;
-import ch.njol.skript.lang.Expression;
-import ch.njol.skript.lang.ExpressionType;
-import ch.njol.skript.lang.Literal;
-import ch.njol.skript.lang.ParseContext;
-import ch.njol.skript.lang.SkriptParser;
+import ch.njol.skript.lang.*;
 import ch.njol.skript.lang.SkriptParser.ParseResult;
-import ch.njol.skript.lang.VariableString;
 import ch.njol.skript.lang.util.SimpleExpression;
 import ch.njol.skript.localization.Language;
 import ch.njol.skript.log.LogEntry;
@@ -25,9 +38,8 @@ import ch.njol.skript.patterns.PatternCompiler;
 import ch.njol.skript.patterns.SkriptPattern;
 import ch.njol.util.Kleenean;
 import ch.njol.util.NonNullPair;
-import org.bukkit.ChatColor;
 import org.bukkit.event.Event;
-import org.jetbrains.annotations.Nullable;
+import org.eclipse.jdt.annotation.Nullable;
 
 import java.lang.reflect.Array;
 import java.util.ArrayList;
@@ -36,34 +48,31 @@ import java.util.List;
 
 @Name("Parse")
 @Description({"Parses text as a given type, or as a given pattern.",
-		"This expression can be used in two different ways: One which parses the entire text as a single instance of a type, e.g. as a number, " +
-				"and one that parses the text according to a pattern.",
-		"If the given text could not be parsed, this expression will return nothing and the <a href='#ExprParseError'>parse error</a> will be set if some information is available.",
-		"Some notes about parsing with a pattern:",
-		"- The pattern must be a <a href='./patterns/'>Skript pattern</a>, " +
-				"e.g. percent signs are used to define where to parse which types, e.g. put a %number% or %items% in the pattern if you expect a number or some items there.",
-		"- You <i>have to</i> save the expression's value in a list variable, e.g. <code>set {parsed::*} to message parsed as \"...\"</code>.",
-		"- The list variable will contain the parsed values from all %types% in the pattern in order. If a type was plural, e.g. %items%, the variable's value at the respective index will be a list variable," +
-				" e.g. the values will be stored in {parsed::1::*}, not {parsed::1}."})
-@Example("set {var} to line 1 parsed as number")
-@Example("""
-	on chat:
-		set {var::*} to message parsed as "buying %items% for %money%"
-		if parse error is set:
-			message "%parse error%"
-		else if {var::*} is set:
-			cancel event
-			remove {var::2} from the player's balance
-			give {var::1::*} to the player
-	""")
+	"This expression can be used in two different ways: One which parses the entire text as a single instance of a type, e.g. as a number, " +
+		"and one that parses the text according to a pattern.",
+	"If the given text could not be parsed, this expression will return nothing and the <a href='#ExprParseError'>parse error</a> will be set if some information is available.",
+	"Some notes about parsing with a pattern:",
+	"- The pattern must be a <a href='./patterns/'>Skript pattern</a>, " +
+		"e.g. percent signs are used to define where to parse which types, e.g. put a %number% or %items% in the pattern if you expect a number or some items there.",
+	"- You <i>have to</i> save the expression's value in a list variable, e.g. <code>set {parsed::*} to message parsed as \"...\"</code>.",
+	"- The list variable will contain the parsed values from all %types% in the pattern in order. If a type was plural, e.g. %items%, the variable's value at the respective index will be a list variable," +
+		" e.g. the values will be stored in {parsed::1::*}, not {parsed::1}."})
+@Examples({
+	"set {var} to line 1 parsed as number",
+	"on chat:",
+	"\tset {var::*} to message parsed as \"buying %items% for %money%\"",
+	"\tif parse error is set:",
+	"\t\tmessage \"%parse error%\"",
+	"\telse if {var::*} is set:",
+	"\t\tcancel event",
+	"\t\tremove {var::2} from the player's balance",
+	"\t\tgive {var::1::*} to the player"
+})
 @Since("2.0")
 public class ExprParse extends SimpleExpression<Object> {
 
 	static {
-		// Historically, the priority here has been COMBINED; it was changed because property expressions are between COMBINED and PME by default.
-		// We need `uuid of arg-1 parsed as player` to be ExprUuid(ExprParse(ExprArgument)), not ExprParse(ExprUuid(ExprArgument))
-		// The latter can occur because ExprUUID is valid for worlds, which may be converted to from strings.
-		Skript.registerExpression(ExprParse.class, Object.class, ExpressionType.PATTERN_MATCHES_EVERYTHING,
+		Skript.registerExpression(ExprParse.class, Object.class, ExpressionType.COMBINED,
 			"%string% parsed as (%-*classinfo%|\"<.*>\")");
 	}
 
@@ -88,7 +97,7 @@ public class ExprParse extends SimpleExpression<Object> {
 	public boolean init(Expression<?>[] exprs, int matchedPattern, Kleenean isDelayed, ParseResult parseResult) {
 		text = (Expression<String>) exprs[0];
 		if (exprs[1] == null) {
-			String pattern = ChatColor.translateAlternateColorCodes('&', parseResult.regexes.get(0).group());
+			String pattern = parseResult.regexes.get(0).group();
 
 			if (!VariableString.isQuotedCorrectly(pattern, false)) {
 				Skript.error("Invalid amount and/or placement of double quotes in '" + pattern + "'");

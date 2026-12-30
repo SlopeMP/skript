@@ -1,19 +1,10 @@
 package ch.njol.skript.expressions;
 
-import java.lang.reflect.Array;
-import java.util.Iterator;
-import java.util.List;
-import java.util.function.Supplier;
-
-import org.bukkit.event.Event;
-import org.jetbrains.annotations.Nullable;
-
-import com.google.common.collect.Lists;
 
 import ch.njol.skript.Skript;
 import ch.njol.skript.classes.ClassInfo;
 import ch.njol.skript.doc.Description;
-import ch.njol.skript.doc.Example;
+import ch.njol.skript.doc.Examples;
 import ch.njol.skript.doc.Name;
 import ch.njol.skript.doc.Since;
 import ch.njol.skript.lang.Expression;
@@ -23,21 +14,29 @@ import ch.njol.skript.lang.SkriptParser.ParseResult;
 import ch.njol.skript.lang.util.SimpleExpression;
 import ch.njol.skript.util.Utils;
 import ch.njol.util.Kleenean;
+import com.google.common.collect.Lists;
+import org.bukkit.event.Event;
+import org.eclipse.jdt.annotation.Nullable;
+
+import java.lang.reflect.Array;
+import java.util.Iterator;
+import java.util.List;
+import java.util.function.Supplier;
 
 @Name("Sets")
 @Description("Returns a list of all the values of a type. Useful for looping.")
-@Example("""
-	loop all attribute types:
-		set loop-value attribute of player to 10
-		message "Set attribute %loop-value% to 10!"
-	""")
+@Examples({
+	"loop all attribute types:",
+	"\tset loop-value attribute of player to 10",
+	"\tmessage \"Set attribute %loop-value% to 10!\""
+})
 // Class history rename order: LoopItems.class -> ExprItems.class (renamed in 2.3-alpha1) -> ExprSets.class (renamed in 2.7.0)
 @Since("1.0 pre-5, 2.7 (classinfo)")
 public class ExprSets extends SimpleExpression<Object> {
 
 	static {
 		Skript.registerExpression(ExprSets.class, Object.class, ExpressionType.PATTERN_MATCHES_EVERYTHING,
-				"[all [[of] the]|the|every] %*classinfo%");
+			"[all [[of] the]|the|every] %*classinfo%");
 	}
 
 	@Nullable

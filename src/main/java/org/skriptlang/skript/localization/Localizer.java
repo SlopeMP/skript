@@ -1,5 +1,6 @@
 package org.skriptlang.skript.localization;
 
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.Nullable;
 import org.skriptlang.skript.addon.SkriptAddon;
@@ -7,13 +8,13 @@ import org.skriptlang.skript.util.ViewProvider;
 
 /**
  * A Localizer is used for the localization of translatable strings.
- * <p><b>
- * Note: This API is work-in-progress and subject to change due to pending localization reworks.
- * However, the current methods are safe to use and will continue to function (even if deprecated) after any reworks.
+ *
+ * This API is highly experimental and will be subject to change due to pending localization reworks.
  * In its current state, it acts as a bridge between old and new API.
- * </b></p>
+ *
  * @see ch.njol.skript.localization.Language
  */
+@ApiStatus.Experimental
 public interface Localizer extends ViewProvider<Localizer> {
 
 	/**
@@ -32,7 +33,11 @@ public interface Localizer extends ViewProvider<Localizer> {
 	 * @param dataFileDirectory The path to the directory on the disk containing language files.
 	 * For example, this may include language files that have been saved to enable user customization.
 	 */
-	void setSourceDirectories(String languageFileDirectory, @Nullable String dataFileDirectory);
+	default void setSourceDirectories(String languageFileDirectory, @Nullable String dataFileDirectory) {
+		setSourceDirectories(languageFileDirectory, dataFileDirectory, false);
+	}
+
+	void setSourceDirectories(String languageFileDirectory, @Nullable String dataFileDirectory, boolean unsafe);
 
 	/**
 	 * @return The path to the directory on the jar containing language files.

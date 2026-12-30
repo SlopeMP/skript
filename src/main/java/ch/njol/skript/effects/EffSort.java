@@ -1,3 +1,21 @@
+/**
+ *   This file is part of Skript.
+ *
+ *  Skript is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 3 of the License, or
+ *  (at your option) any later version.
+ *
+ *  Skript is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *  GNU General Public License for more details.
+ *
+ *  You should have received a copy of the GNU General Public License
+ *  along with Skript.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ * Copyright Peter Güttinger, SkriptLang team and contributors
+ */
 package ch.njol.skript.effects;
 
 import ch.njol.skript.Skript;
@@ -9,30 +27,28 @@ import ch.njol.skript.lang.*;
 import ch.njol.skript.lang.SkriptParser.ParseResult;
 import ch.njol.skript.lang.parser.ParserInstance;
 import ch.njol.util.Kleenean;
+import ch.njol.util.Pair;
 import org.bukkit.event.Event;
-import org.jetbrains.annotations.Nullable;
+import org.eclipse.jdt.annotation.Nullable;
 import org.jetbrains.annotations.UnknownNullability;
 
 import java.util.*;
 
 @Name("Sort")
-@Description("""
-	Sorts a list variable using either the natural ordering of the contents or the results of the given expression.
-	Be warned, this will overwrite the indices of the list variable.
-	
-	When using the full <code>sort %~objects% (by|based on) &lt;expression&gt;</code> pattern,
-	the input expression can be used to refer to the current item being sorted.
-	(See input expression for more information.)""")
-@Example("set {_words::*} to \"pineapple\", \"banana\", \"yoghurt\", and \"apple\"")
-@Example("sort {_words::*} # alphabetical sort")
-@Example("sort {_words::*} by length of input # shortest to longest")
-@Example("sort {_words::*} in descending order by length of input # longest to shortest")
-@Example("sort {_words::*} based on {tastiness::%input%} # sort based on custom value")
-@Since("2.9.0, 2.10 (sort order)")
+@Description({
+	"Sorts a list variable using either the natural ordering of the contents or the results of the given expression.",
+	"Be warned, this will overwrite the indices of the list variable."
+})
+@Examples({
+	"set {_words::*} to \"pineapple\", \"banana\", \"yoghurt\", and \"apple\"",
+	"sort {_words::*} # alphabetical sort",
+	"sort {_words::*} by length of input # shortest to longest",
+	"sort {_words::*} in descending order by length of input # longest to shortest",
+	"sort {_words::*} based on {tastiness::%input%} # sort based on custom value"
+})
+@Since("2.9.0, INSERT VERSION (sort order)")
 @Keywords("input")
 public class EffSort extends Effect implements InputSource {
-
-	private record MappedValue(Object original, Object mapped) { }
 
 	static {
 		Skript.registerEffect(EffSort.class, "sort %~objects% [in (:descending|ascending) order] [(by|based on) <.+>]");
@@ -40,36 +56,39 @@ public class EffSort extends Effect implements InputSource {
 			ParserInstance.registerData(InputData.class, InputData::new);
 	}
 
-
-	private @Nullable Expression<?> mappingExpr;
-	private @UnknownNullability Variable<?> unsortedObjects;
+	@Nullable
+	private Expression<?> mappingExpr;
+	@Nullable
+	private String unparsedExpression;
+	private Variable<?> unsortedObjects;
 	private boolean descendingOrder;
 
-	private final Set<ExprInput<?>> dependentInputs = new HashSet<>();
+	private Set<ExprInput<?>> dependentInputs = new HashSet<>();
 
-	private @Nullable Object currentValue;
-	private @UnknownNullability String currentIndex;
+	@Nullable
+	private Object currentValue;
+	@UnknownNullability
+	private String currentIndex;
 
 	@Override
 	public boolean init(Expression<?>[] expressions, int matchedPattern, Kleenean isDelayed, ParseResult parseResult) {
-		if (expressions[0].isSingle() || !(expressions[0] instanceof Variable<?> variable)) {
+		if (expressions[0].isSingle() || !(expressions[0] instanceof Variable)) {
 			Skript.error("You can only sort list variables!");
 			return false;
 		}
-		unsortedObjects = variable;
+		unsortedObjects = (Variable<?>) expressions[0];
 		descendingOrder = parseResult.hasTag("descending");
 
-		//noinspection DuplicatedCode
 		if (!parseResult.regexes.isEmpty()) {
-			@Nullable String unparsedExpression = parseResult.regexes.get(0).group();
+			unparsedExpression = parseResult.regexes.get(0).group();
 			assert unparsedExpression != null;
-			mappingExpr = parseExpression(unparsedExpression, getParser(), SkriptParser.PARSE_EXPRESSIONS);
-			if (mappingExpr == null)
-				return false;
-			if (!mappingExpr.isSingle()) {
-				Skript.error("The mapping expression in the sort effect must only return a single value for a single input.");
-				return false;
-			}
+			InputData inputData = getParser().getData(InputData.class);
+			InputSource originalSource = inputData.getSource();
+			inputData.setSource(this);
+			mappingExpr = new SkriptParser(unparsedExpression, SkriptParser.PARSE_EXPRESSIONS, ParseContext.DEFAULT)
+				.parseExpression(Object.class);
+			inputData.setSource(originalSource);
+			return mappingExpr != null && mappingExpr.isSingle();
 		}
 		return true;
 	}
@@ -81,31 +100,27 @@ public class EffSort extends Effect implements InputSource {
 		if (mappingExpr == null) {
 			try {
 				sorted = unsortedObjects.stream(event)
-					.sorted((o1, o2) -> ExprSortedList.compare(o1, o2) * sortingMultiplier)
-					.toArray();
+										.sorted((o1, o2) -> ExprSortedList.compare(o1, o2) * sortingMultiplier)
+										.toArray();
 			} catch (IllegalArgumentException | ClassCastException e) {
 				return;
 			}
 		} else {
-			List<MappedValue> mappedValues = new ArrayList<>();
-			for (Iterator<? extends KeyedValue<?>> it = unsortedObjects.keyedIterator(event); it.hasNext(); ) {
-				KeyedValue<?> keyedValue = it.next();
-				currentIndex = keyedValue.key();
-				currentValue = keyedValue.value();
+			Map<Object, Object> valueToMappedValue = new LinkedHashMap<>();
+			for (Iterator<Pair<String, Object>> it = unsortedObjects.variablesIterator(event); it.hasNext(); ) {
+				Pair<String, Object> pair = it.next();
+				currentIndex = pair.getKey();
+				currentValue = pair.getValue();
 				Object mappedValue = mappingExpr.getSingle(event);
-				if (mappedValue == null) {
-					error("Sorting failed because Skript cannot sort null values. "
-						+ "The mapping expression '" + mappingExpr.toString(event, false)
-						+ "' returned a null value when given the input '"+currentValue+"'.");
+				if (mappedValue == null)
 					return;
-				}
-				mappedValues.add(new MappedValue(currentValue, mappedValue));
+				valueToMappedValue.put(currentValue, mappedValue);
 			}
 			try {
-				sorted = mappedValues.stream()
-					.sorted((o1, o2) -> ExprSortedList.compare(o1.mapped(), o2.mapped()) * sortingMultiplier)
-					.map(MappedValue::original)
-					.toArray();
+				sorted = valueToMappedValue.entrySet().stream()
+										   .sorted(Map.Entry.comparingByValue((o1, o2) -> ExprSortedList.compare(o1, o2) * sortingMultiplier))
+										   .map(Map.Entry::getKey)
+										   .toArray();
 			} catch (IllegalArgumentException | ClassCastException e) {
 				return;
 			}
@@ -137,8 +152,8 @@ public class EffSort extends Effect implements InputSource {
 	@Override
 	public String toString(@Nullable Event event, boolean debug) {
 		return "sort " + unsortedObjects.toString(event, debug)
-				+ " in " + (descendingOrder ? "descending" : "ascending") + " order"
-				+ (mappingExpr == null ? "" : " by " + mappingExpr.toString(event, debug));
+			+ " in " + (descendingOrder ? "descending" : "ascending") + " order"
+			+ (mappingExpr == null ? "" : " by " + mappingExpr.toString(event, debug));
 	}
 
 }

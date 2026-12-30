@@ -2,7 +2,6 @@ package ch.njol.skript.config;
 
 import ch.njol.skript.Skript;
 import ch.njol.skript.config.validate.SectionValidator;
-import ch.njol.skript.lang.util.common.AnyNamed;
 import ch.njol.skript.log.SkriptLogger;
 import com.google.common.base.Preconditions;
 import org.jetbrains.annotations.ApiStatus;
@@ -30,7 +29,7 @@ import java.util.Set;
 /**
  * Represents a config file.
  */
-public class Config implements Comparable<Config>, Validated, NodeNavigator, AnyNamed {
+public class Config implements Comparable<Config>, Validated, NodeNavigator {
 
 	/**
 	 * One level of the indentation, e.g. a tab or 4 spaces.
@@ -466,21 +465,6 @@ public class Config implements Comparable<Config>, Validated, NodeNavigator, Any
 	@Override
 	public @Nullable Node get(String step) {
 		return main.get(step);
-	}
-
-	/**
-	 * @return The name of this config (excluding path and file extensions)
-	 */
-	@Override
-	public String name() {
-		String name = this.getFileName();
-		if (name == null)
-			return null;
-		if (name.contains(File.separator))
-			name = name.substring(name.lastIndexOf(File.separator) + 1);
-		if (name.contains("."))
-			return name.substring(0, name.lastIndexOf('.'));
-		return name;
 	}
 
 }

@@ -11,7 +11,6 @@ import ch.njol.skript.doc.Since;
 import ch.njol.skript.lang.*;
 import ch.njol.skript.lang.SkriptParser.ParseResult;
 import ch.njol.skript.lang.util.ContainerExpression;
-import ch.njol.skript.registrations.Feature;
 import ch.njol.skript.util.Container;
 import ch.njol.skript.util.Container.ContainerType;
 import ch.njol.skript.util.LiteralUtils;
@@ -66,11 +65,11 @@ public class SecFor extends SecLoop {
 	@Override
 	@SuppressWarnings("unchecked")
 	public boolean init(Expression<?>[] exprs,
-						int matchedPattern,
-						Kleenean isDelayed,
-						ParseResult parseResult,
-						SectionNode sectionNode,
-						List<TriggerItem> triggerItems) {
+	                    int matchedPattern,
+	                    Kleenean isDelayed,
+	                    ParseResult parseResult,
+	                    SectionNode sectionNode,
+	                    List<TriggerItem> triggerItems) {
 		//<editor-fold desc="Set the key/value expressions based on the pattern" defaultstate="collapsed">
 		switch (matchedPattern) {
 			case 0:
@@ -107,12 +106,7 @@ public class SecFor extends SecLoop {
 					.getName() + " implements Container but is missing the required @ContainerType annotation");
 			this.expression = new ContainerExpression((Expression<? extends Container<?>>) expression, type.value());
 		}
-		if (this.getParser().hasExperiment(Feature.QUEUES) // Todo: change this if other iterable things are added
-			&& expression.isSingle()
-			&& (expression instanceof Variable<?> || expression.canReturn(Iterable.class))) {
-			// Some expressions return one thing but are potentially iterable anyway, e.g. queues
-			super.iterableSingle = true;
-		} else if (expression.isSingle()) {
+		if (expression.isSingle()) {
 			Skript.error("Can't loop '" + expression + "' because it's only a single value");
 			return false;
 		}

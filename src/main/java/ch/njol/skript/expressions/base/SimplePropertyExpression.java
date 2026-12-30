@@ -10,14 +10,14 @@ import org.skriptlang.skript.lang.converter.Converter;
 
 /**
  * A base class for property expressions that requires only few overridden methods
- * 
+ *
  * @see PropertyExpression
  * @see PropertyExpression#register(Class, Class, String, String)
  */
 public abstract class SimplePropertyExpression<F, T> extends PropertyExpression<F, T> implements Converter<F, T> {
 
 	protected String rawExpr;
-  
+
 	@Override
 	@SuppressWarnings("unchecked")
 	public boolean init(Expression<?>[] expressions, int matchedPattern, Kleenean isDelayed, ParseResult parseResult) {
@@ -42,7 +42,7 @@ public abstract class SimplePropertyExpression<F, T> extends PropertyExpression<
 	/**
 	 * Used to collect the property type used in the register method.
 	 * This forms the toString of this SimplePropertyExpression.
-	 * 
+	 *
 	 * @return The name of the type used when registering this SimplePropertyExpression.
 	 */
 	protected abstract String getPropertyName();

@@ -1,7 +1,25 @@
+/**
+ *   This file is part of Skript.
+ *
+ *  Skript is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 3 of the License, or
+ *  (at your option) any later version.
+ *
+ *  Skript is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *  GNU General Public License for more details.
+ *
+ *  You should have received a copy of the GNU General Public License
+ *  along with Skript.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ * Copyright Peter Güttinger, SkriptLang team and contributors
+ */
 package ch.njol.yggdrasil;
 
 import ch.njol.yggdrasil.YggdrasilSerializable.YggdrasilExtendedSerializable;
-import org.jetbrains.annotations.Nullable;
+import org.eclipse.jdt.annotation.Nullable;
 
 import java.io.Closeable;
 import java.io.IOException;
@@ -10,9 +28,7 @@ import java.lang.reflect.Array;
 import java.util.ArrayList;
 import java.util.List;
 
-import static ch.njol.yggdrasil.Tag.T_NULL;
-import static ch.njol.yggdrasil.Tag.T_REFERENCE;
-import static ch.njol.yggdrasil.Tag.getType;
+import static ch.njol.yggdrasil.Tag.*;
 
 public abstract class YggdrasilInputStream implements Closeable {
 	
@@ -127,17 +143,23 @@ public abstract class YggdrasilInputStream implements Closeable {
 		}
 		Object object;
 		switch (tag) {
-			case T_ARRAY -> {
+			case T_ARRAY: {
 				Class<?> type = readArrayComponentType();
 				object = Array.newInstance(type, readArrayLength());
 				readObjects.add(object);
 				readArrayContents(object);
 				return object;
 			}
-			case T_CLASS -> object = readClass();
-			case T_ENUM -> object = readEnum();
-			case T_STRING -> object = readString();
-			case T_OBJECT -> {
+			case T_CLASS:
+				object = readClass();
+				break;
+			case T_ENUM:
+				object = readEnum();
+				break;
+			case T_STRING:
+				object = readString();
+				break;
+			case T_OBJECT: {
 				Class<?> c = readObjectType();
 				YggdrasilSerializer s = yggdrasil.getSerializer(c);
 				if (s != null && !s.canBeInstantiated(c)) {
@@ -164,18 +186,30 @@ public abstract class YggdrasilInputStream implements Closeable {
 				}
 				return object;
 			}
-			case T_BOOLEAN_OBJ, T_BYTE_OBJ, T_CHAR_OBJ, T_DOUBLE_OBJ, T_FLOAT_OBJ, T_INT_OBJ, T_LONG_OBJ,
-			     T_SHORT_OBJ -> {
+			case T_BOOLEAN_OBJ:
+			case T_BYTE_OBJ:
+			case T_CHAR_OBJ:
+			case T_DOUBLE_OBJ:
+			case T_FLOAT_OBJ:
+			case T_INT_OBJ:
+			case T_LONG_OBJ:
+			case T_SHORT_OBJ:
 				Tag primitive = tag.getPrimitive();
 				assert primitive != null;
 				object = readPrimitive(primitive);
-			}
-			case T_BYTE, T_BOOLEAN, T_CHAR, T_DOUBLE, T_FLOAT, T_INT, T_LONG, T_SHORT ->
+				break;
+			case T_BYTE:
+			case T_BOOLEAN:
+			case T_CHAR:
+			case T_DOUBLE:
+			case T_FLOAT:
+			case T_INT:
+			case T_LONG:
+			case T_SHORT:
 				throw new StreamCorruptedException();
-			default -> {
+			default:
 				assert false;
 				throw new StreamCorruptedException();
-			}
 		}
 		readObjects.add(object);
 		return object;

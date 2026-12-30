@@ -1,29 +1,47 @@
+/**
+ *   This file is part of Skript.
+ *
+ *  Skript is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 3 of the License, or
+ *  (at your option) any later version.
+ *
+ *  Skript is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *  GNU General Public License for more details.
+ *
+ *  You should have received a copy of the GNU General Public License
+ *  along with Skript.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ * Copyright Peter Güttinger, SkriptLang team and contributors
+ */
 package org.skriptlang.skript.lang.arithmetic;
 
 /**
- * Represents operation for calculating a "difference" between two values of the same type.
- * <p>
- * e.g. difference between timestamps.
- *
- * @param type the type of the operands
- * @param returnType the return type of the difference operation
- * @param operation operation that calculates the difference
- * @param <T> the type of the operands
- * @param <R> the return type of the difference operation
+ * @param <T> The type of the difference
+ * @param <R> The return type of the difference
  */
-public record DifferenceInfo<T, R>(Class<T> type, Class<R> returnType, Operation<T, T, R> operation) {
+public final class DifferenceInfo<T, R> {
 
-	@Deprecated(since = "2.13", forRemoval = true)
+	private final Class<T> type;
+	private final Class<R> returnType;
+	private final Operation<T, T, R> operation;
+
+	public DifferenceInfo(Class<T> type, Class<R> returnType, Operation<T, T, R> operation) {
+		this.type = type;
+		this.returnType = returnType;
+		this.operation = operation;
+	}
+
 	public Class<T> getType() {
 		return type;
 	}
 
-	@Deprecated(since = "2.13", forRemoval = true)
 	public Class<R> getReturnType() {
 		return returnType;
 	}
 
-	@Deprecated(since = "2.13", forRemoval = true)
 	public Operation<T, T, R> getOperation() {
 		return operation;
 	}

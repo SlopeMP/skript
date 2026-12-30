@@ -23,9 +23,9 @@ final class SyntaxRegister<I extends SyntaxInfo<?>> {
 
 	private static int calculateComplexityScore(SyntaxInfo<?> info) {
 		return info.patterns().stream()
-				.mapToInt(SyntaxRegister::calculateComplexityScore)
-				.max()
-				.orElseThrow(); // a syntax info should have at least one pattern
+			.mapToInt(SyntaxRegister::calculateComplexityScore)
+			.max()
+			.orElseThrow(); // a syntax info should have at least one pattern
 	}
 
 	private static int calculateComplexityScore(String pattern) {

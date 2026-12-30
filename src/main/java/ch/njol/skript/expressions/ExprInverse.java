@@ -1,11 +1,8 @@
 package ch.njol.skript.expressions;
 
-import org.bukkit.event.Event;
-import org.jetbrains.annotations.Nullable;
-
 import ch.njol.skript.Skript;
 import ch.njol.skript.doc.Description;
-import ch.njol.skript.doc.Example;
+import ch.njol.skript.doc.Examples;
 import ch.njol.skript.doc.Name;
 import ch.njol.skript.doc.Since;
 import ch.njol.skript.lang.Expression;
@@ -13,15 +10,17 @@ import ch.njol.skript.lang.ExpressionType;
 import ch.njol.skript.lang.SkriptParser.ParseResult;
 import ch.njol.skript.lang.util.SimpleExpression;
 import ch.njol.util.Kleenean;
+import org.bukkit.event.Event;
+import org.jetbrains.annotations.Nullable;
 
 @Name("Inverse Boolean")
 @Description("An expression to obtain the inverse value of a boolean")
-@Example("set {_gravity} to inverse of player's flight mode")
+@Examples("set {_gravity} to inverse of player's flight mode")
 @Since("2.12")
 public class ExprInverse extends SimpleExpression<Boolean> {
 
 	static {
-		Skript.registerExpression(ExprInverse.class, Boolean.class, ExpressionType.COMBINED, 
+		Skript.registerExpression(ExprInverse.class, Boolean.class, ExpressionType.COMBINED,
 			"[the] (inverse|opposite)[s] of %booleans%"
 		);
 	}
@@ -34,7 +33,7 @@ public class ExprInverse extends SimpleExpression<Boolean> {
 		booleans = (Expression<Boolean>) exprs[0];
 		return true;
 	}
-	
+
 	@Override
 	protected Boolean @Nullable [] get(Event event) {
 		Boolean[] original = booleans.getArray(event);
@@ -49,7 +48,7 @@ public class ExprInverse extends SimpleExpression<Boolean> {
 	public boolean isSingle() {
 		return booleans.isSingle();
 	}
-	
+
 	@Override
 	public Class<? extends Boolean> getReturnType() {
 		return Boolean.class;

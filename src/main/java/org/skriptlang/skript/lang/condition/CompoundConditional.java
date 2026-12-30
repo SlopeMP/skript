@@ -7,12 +7,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
-import java.util.Collection;
-import java.util.HashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 import java.util.stream.Collectors;
 
 /**
@@ -39,9 +34,9 @@ class CompoundConditional<T> implements Conditional<T> {
 	 */
 	CompoundConditional(Operator operator, @NotNull Collection<Conditional<T>> conditionals) {
 		Preconditions.checkArgument(!conditionals.isEmpty(),
-				"CompoundConditionals must contain at least 1 component conditional.");
+			"CompoundConditionals must contain at least 1 component conditional.");
 		Preconditions.checkArgument(!(operator == Operator.NOT && conditionals.size() != 1),
-				"The NOT operator cannot be applied to multiple Conditionals.");
+			"The NOT operator cannot be applied to multiple Conditionals.");
 
 		this.componentConditionals.addAll(conditionals);
 		useCache = conditionals.stream().anyMatch(cond -> cond instanceof CompoundConditional);

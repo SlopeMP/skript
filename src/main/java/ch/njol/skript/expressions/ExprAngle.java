@@ -9,21 +9,21 @@ import ch.njol.skript.lang.Expression;
 import ch.njol.skript.lang.ExpressionType;
 import ch.njol.skript.lang.Literal;
 import ch.njol.skript.lang.SkriptParser.ParseResult;
+import ch.njol.skript.lang.simplification.SimplifiedLiteral;
 import ch.njol.skript.lang.util.SimpleExpression;
 import ch.njol.util.Kleenean;
 import org.bukkit.event.Event;
 import org.jetbrains.annotations.Nullable;
-import ch.njol.skript.lang.simplification.SimplifiedLiteral;
 
 @Name("Angle")
 @Description({
 	"Represents the passed number value in degrees.",
 	"If radians is specified, converts the passed value to degrees. This conversion may not be entirely accurate, " +
-	"due to floating point precision.",
+		"due to floating point precision.",
 })
 @Example("set {_angle} to 90 degrees")
 @Example("{_angle} is 90 # true")
-@Example("180 degrees is pi # true")
+@Example("180 degrees is pi # false")
 @Example("pi radians is 180 degrees # true")
 @Since("2.10")
 public class ExprAngle extends SimpleExpression<Number> {

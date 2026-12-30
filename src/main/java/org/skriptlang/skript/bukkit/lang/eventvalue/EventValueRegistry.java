@@ -1,9 +1,9 @@
 package org.skriptlang.skript.bukkit.lang.eventvalue;
 
+import ch.njol.skript.Skript;
 import ch.njol.skript.SkriptAPIException;
 import org.bukkit.event.Event;
 import org.jetbrains.annotations.Unmodifiable;
-import org.skriptlang.skript.Skript;
 import org.skriptlang.skript.util.Registry;
 import org.skriptlang.skript.util.ViewProvider;
 
@@ -30,14 +30,6 @@ public interface EventValueRegistry extends Registry<EventValue<?, ?>>, ViewProv
 	 */
 	static EventValueRegistry empty(Skript skript) {
 		return new EventValueRegistryImpl(skript);
-	}
-
-	/**
-	 * @deprecated Use {@link #empty(Skript)}.
-	 */
-	@Deprecated(since = "2.17", forRemoval = true)
-	static EventValueRegistry empty(ch.njol.skript.Skript ignored) {
-		return empty(ch.njol.skript.Skript.instance());
 	}
 
 	/**
@@ -202,7 +194,7 @@ public interface EventValueRegistry extends Registry<EventValue<?, ?>>, ViewProv
 	 * For example, getting the event values of {@link org.bukkit.event.entity.EntityDeathEvent}
 	 * will return the event values registered under {@link org.bukkit.event.entity.EntityDeathEvent} and
 	 * {@link org.bukkit.event.entity.PlayerDeathEvent}, but not {@link org.bukkit.event.entity.EntityEvent}.
-	 * 
+	 *
 	 * @param event the event
 	 * @return an unmodifiable list of event values for the given event
 	 */

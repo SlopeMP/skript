@@ -18,15 +18,14 @@ import org.jetbrains.annotations.UnknownNullability;
 import org.skriptlang.skript.lang.converter.Converters;
 
 import java.util.*;
-import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
 
 @Name("Transformed List")
 @Description({
 	"Transforms (or 'maps') a list's values using a given expression. This is akin to looping over the list and getting " +
-	"a modified version of each value.",
+		"a modified version of each value.",
 	"If the given expression returns a single value, the indices of the list will not change. If the expression returns " +
-	"multiple values, then then indices will be reset as a single index cannot contain multiple values.",
+		"multiple values, then then indices will be reset as a single index cannot contain multiple values.",
 })
 @Example("""
 	set {_a::*} to (1, 2, and 3) transformed using (input * 2 - 1, input * 2)
@@ -43,9 +42,9 @@ public class ExprTransform extends SimpleExpression<Object> implements InputSour
 
 	static {
 		Skript.registerExpression(ExprTransform.class, Object.class, ExpressionType.PATTERN_MATCHES_EVERYTHING,
-				"%objects% (transformed|mapped) (using|with) \\[<.+>\\]",
-				"%objects% (transformed|mapped) (using|with) \\(<.+>\\)"
-			);
+			"%objects% (transformed|mapped) (using|with) \\[<.+>\\]",
+			"%objects% (transformed|mapped) (using|with) \\(<.+>\\)"
+		);
 		if (!ParserInstance.isRegistered(InputData.class))
 			ParserInstance.registerData(InputData.class, InputData::new);
 	}
@@ -71,7 +70,7 @@ public class ExprTransform extends SimpleExpression<Object> implements InputSour
 
 		//noinspection DuplicatedCode
 		if (!parseResult.regexes.isEmpty()) {
-			@Nullable String unparsedExpression = parseResult.regexes.get(0).group();
+			@Nullable String unparsedExpression = parseResult.regexes.getFirst().group();
 			assert unparsedExpression != null;
 			mappingExpr = parseExpression(unparsedExpression, getParser(), SkriptParser.ALL_FLAGS);
 			return mappingExpr != null;

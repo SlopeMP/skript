@@ -26,11 +26,11 @@ public class DefaultValueData extends ParserInstance.Data {
 	/**
 	 * Sets the default value for type to value.
 	 * <br>
-	 * Any custom default values should be removed after they go out of scope. 
+	 * Any custom default values should be removed after they go out of scope.
 	 * It will not be done automatically.
-	 * 
-	 * @see	#removeDefaultValue(Class) 
-	 * 
+	 *
+	 * @see	#removeDefaultValue(Class)
+	 *
 	 * @param type The class which this value applies to.
 	 * @param value The value to use.
 	 * @param <T> The class of this value.
@@ -43,7 +43,7 @@ public class DefaultValueData extends ParserInstance.Data {
 	 * Gets the default value for the given type.
 	 * @param type The class which this value applies to.
 	 * @param <T> The class of this value.
-	 * @return The default value for type, or null if none is set.   
+	 * @return The default value for type, or null if none is set.
 	 */
 	public <T> @Nullable DefaultExpression<T> getDefaultValue(Class<T> type) {
 		Deque<DefaultExpression<?>> stack = defaults.get(type);

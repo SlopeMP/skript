@@ -1,6 +1,5 @@
 package org.skriptlang.skript.log.runtime;
 
-import ch.njol.skript.Skript;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 
@@ -86,7 +85,7 @@ public interface RuntimeErrorProducer {
 	 * @return The manager this producer will send errors to.
 	 */
 	default RuntimeErrorManager getRuntimeErrorManager() {
-		return Skript.getRuntimeErrorManager();
+		return null;
 	}
 
 }

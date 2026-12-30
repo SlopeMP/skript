@@ -1,12 +1,11 @@
 package ch.njol.skript.lang;
 
-import ch.njol.skript.SkriptAPIException;
+import ch.njol.skript.Skript;
 import ch.njol.skript.SkriptConfig;
 import ch.njol.skript.lang.SkriptEvent.ListeningBehavior;
 import ch.njol.skript.lang.SkriptEventInfo.ModernSkriptEventInfo;
 import com.google.common.collect.ImmutableList;
 import org.bukkit.event.Event;
-import org.bukkit.event.player.PlayerInteractAtEntityEvent;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Nullable;
 import org.skriptlang.skript.bukkit.registration.BukkitSyntaxInfos;
@@ -26,7 +25,7 @@ public sealed class SkriptEventInfo<E extends SkriptEvent> extends StructureInfo
 
 	public Class<? extends Event>[] events;
 	public final String name;
-  
+
 	private ListeningBehavior listeningBehavior;
 	private @Nullable String documentationID = null;
 
@@ -83,19 +82,19 @@ public sealed class SkriptEventInfo<E extends SkriptEvent> extends StructureInfo
 	}
 
 	private static void validateEvents(String name, Class<? extends SkriptEvent> eventClass, Class<? extends Event>[] events) {
-		for (int i = 0; i < events.length; i++) {
-			for (int j = i + 1; j < events.length; j++) {
-				if (events[i].isAssignableFrom(events[j]) || events[j].isAssignableFrom(events[i])) {
-					if (events[i].equals(PlayerInteractAtEntityEvent.class)
-						|| events[j].equals(PlayerInteractAtEntityEvent.class))
-						continue; // Spigot seems to have an exception for those two events...
-
-					throw new SkriptAPIException("The event " + name + " (" + eventClass.getName() + ") registers with super/subclasses " + events[i].getName() + " and " + events[j].getName());
-				}
-			}
-		}
+//		for (int i = 0; i < events.length; i++) {
+//			for (int j = i + 1; j < events.length; j++) {
+//				if (events[i].isAssignableFrom(events[j]) || events[j].isAssignableFrom(events[i])) {
+//					if (events[i].equals(PlayerInteractAtEntityEvent.class)
+//						|| events[j].equals(PlayerInteractAtEntityEvent.class))
+//						continue; // Spigot seems to have an exception for those two events...
+//
+//					throw new SkriptAPIException("The event " + name + " (" + eventClass.getName() + ") registers with super/subclasses " + events[i].getName() + " and " + events[j].getName());
+//				}
+//			}
+//		}
 	}
-  
+
 	/**
 	 * Sets the default listening behavior for this SkriptEvent. If omitted, the default behavior is to listen to uncancelled events.
 	 *
@@ -114,7 +113,7 @@ public sealed class SkriptEventInfo<E extends SkriptEvent> extends StructureInfo
 
 	/**
 	 * Only used for Skript's documentation.
-	 * 
+	 *
 	 * @param description The description of this event
 	 * @return This SkriptEventInfo object
 	 */
@@ -125,7 +124,7 @@ public sealed class SkriptEventInfo<E extends SkriptEvent> extends StructureInfo
 
 	/**
 	 * Only used for Skript's documentation.
-	 * 
+	 *
 	 * @param examples The examples for this event
 	 * @return This SkriptEventInfo object
 	 */
@@ -157,7 +156,7 @@ public sealed class SkriptEventInfo<E extends SkriptEvent> extends StructureInfo
 
 	/**
 	 * Only used for Skript's documentation.
-	 * 
+	 *
 	 * @param since The version this event was added in
 	 * @return This SkriptEventInfo object
 	 */
@@ -206,7 +205,7 @@ public sealed class SkriptEventInfo<E extends SkriptEvent> extends StructureInfo
 	public ListeningBehavior getListeningBehavior() {
 		return listeningBehavior;
 	}
-  
+
 	public String @Nullable [] getDescription() {
 		return description;
 	}
@@ -242,15 +241,14 @@ public sealed class SkriptEventInfo<E extends SkriptEvent> extends StructureInfo
 	@ApiStatus.Internal
 	@Deprecated(since = "2.14", forRemoval = true)
 	public static final class ModernSkriptEventInfo<E extends SkriptEvent>
-			extends SkriptEventInfo<E>
-			implements BukkitSyntaxInfos.Event<E> {
+		extends SkriptEventInfo<E>
+		implements BukkitSyntaxInfos.Event<E> {
 
 		private final Origin origin;
 
-		public ModernSkriptEventInfo(String name, String[] patterns, Class<E> eventClass, String originClassPath,
-				Class<? extends Event>[] events, Origin origin) {
+		public ModernSkriptEventInfo(String name, String[] patterns, Class<E> eventClass, String originClassPath, Class<? extends Event>[] events) {
 			super(name, patterns, eventClass, originClassPath, events);
-			this.origin = origin;
+			this.origin = Skript.getSyntaxOrigin(eventClass);
 		}
 
 		@Override

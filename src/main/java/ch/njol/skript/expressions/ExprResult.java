@@ -2,7 +2,11 @@ package ch.njol.skript.expressions;
 
 import ch.njol.skript.Skript;
 import ch.njol.skript.classes.Changer.ChangeMode;
-import ch.njol.skript.doc.*;
+import ch.njol.skript.doc.Description;
+import ch.njol.skript.doc.Example;
+import ch.njol.skript.doc.Keywords;
+import ch.njol.skript.doc.Name;
+import ch.njol.skript.doc.Since;
 import ch.njol.skript.expressions.base.PropertyExpression;
 import ch.njol.skript.lang.Expression;
 import ch.njol.skript.lang.ExpressionList;
@@ -13,7 +17,6 @@ import ch.njol.skript.util.LiteralUtils;
 import ch.njol.util.Kleenean;
 import org.bukkit.event.Event;
 import org.jetbrains.annotations.Nullable;
-import ch.njol.skript.registrations.experiments.ReflectionExperimentSyntax;
 import org.skriptlang.skript.util.Executable;
 
 @Name("Result")
@@ -27,7 +30,7 @@ import org.skriptlang.skript.util.Executable;
 @Example("set {_result} to the result of {_function} with arguments 13 and true")
 @Since("2.10")
 @Keywords({"run", "result", "execute", "function", "reflection"})
-public class ExprResult extends PropertyExpression<Executable<Event, Object>, Object> implements ReflectionExperimentSyntax {
+public class ExprResult extends PropertyExpression<Executable<Event, Object>, Object> {
 
 	static {
 		Skript.registerExpression(ExprResult.class, Object.class, ExpressionType.COMBINED,
@@ -66,10 +69,9 @@ public class ExprResult extends PropertyExpression<Executable<Event, Object>, Ob
 			Object[] arguments;
 			//noinspection rawtypes
 			if (task instanceof DynamicFunctionReference reference) {
-				Expression<?> validated = reference.validate(input);
-				if (validated == null)
+				arguments = reference.evaluate(input, event);
+				if (arguments == null)
 					return new Object[0];
-				arguments = validated.getArray(event);
 			} else if (hasArguments) {
 				arguments = this.arguments.getArray(event);
 			} else {
@@ -105,7 +107,5 @@ public class ExprResult extends PropertyExpression<Executable<Event, Object>, Ob
 			text += " with arguments " + arguments.toString(event, debug);
 		return text;
 	}
-
-
 
 }

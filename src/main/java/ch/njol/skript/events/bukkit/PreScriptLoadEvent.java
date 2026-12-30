@@ -17,27 +17,27 @@ import java.util.List;
 @Deprecated(since = "2.10.0", forRemoval = true)
 public class PreScriptLoadEvent extends Event {
 
-    private final List<Config> scripts;
+	private final List<Config> scripts;
 
-    public PreScriptLoadEvent(List<Config> scripts) {
-        super(!Bukkit.isPrimaryThread());
-        Preconditions.checkNotNull(scripts);
-        this.scripts = scripts;
-    }
+	public PreScriptLoadEvent(List<Config> scripts) {
+		super();
+		Preconditions.checkNotNull(scripts);
+		this.scripts = scripts;
+	}
 
-    private static HandlerList handlers = new HandlerList();
+	private static HandlerList handlers = new HandlerList();
 
-    @Override
-    public HandlerList getHandlers() {
-        return handlers;
-    }
+	@Override
+	public HandlerList getHandlers() {
+		return handlers;
+	}
 
-    public static HandlerList getHandlerList() {
-        return handlers;
-    }
-    
-    public List<Config> getScripts() {
-    	return scripts;
+	public static HandlerList getHandlerList() {
+		return handlers;
+	}
+
+	public List<Config> getScripts() {
+		return scripts;
 	}
 
 }

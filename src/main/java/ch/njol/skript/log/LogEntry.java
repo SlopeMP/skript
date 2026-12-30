@@ -1,12 +1,30 @@
+/**
+ *   This file is part of Skript.
+ *
+ *  Skript is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 3 of the License, or
+ *  (at your option) any later version.
+ *
+ *  Skript is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *  GNU General Public License for more details.
+ *
+ *  You should have received a copy of the GNU General Public License
+ *  along with Skript.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ * Copyright Peter Güttinger, SkriptLang team and contributors
+ */
 package ch.njol.skript.log;
 
 import ch.njol.skript.Skript;
 import ch.njol.skript.config.Config;
 import ch.njol.skript.config.Node;
 import ch.njol.skript.localization.ArgsMessage;
-import org.bukkit.ChatColor;
-import org.jetbrains.annotations.Nullable;
-import org.skriptlang.skript.bukkit.text.TextComponentParser;
+import ch.njol.skript.util.Utils;
+import org.bukkit.util.LoggerUtils;
+import org.eclipse.jdt.annotation.Nullable;
 
 import java.util.logging.Level;
 
@@ -98,13 +116,13 @@ public class LogEntry {
 	void discarded(String info) {
 		used = true;
 		if (tracked)
-			SkriptLogger.LOGGER.warning(" # LogEntry '" + message + "'" + from + " discarded" + findCaller() + "; " + (new Exception()).getStackTrace()[1] + "; " + info);
+			LoggerUtils.log(SkriptLogger.LOGGER, Level.WARNING, " # LogEntry '" + message + "'" + from + " discarded" + findCaller() + "; " + (new Exception()).getStackTrace()[1] + "; " + info);
 	}
 
 	void logged() {
 		used = true;
 		if (tracked)
-			SkriptLogger.LOGGER.warning(" # LogEntry '" + message + "'" + from + " logged" + findCaller());
+			LoggerUtils.log(SkriptLogger.LOGGER, Level.WARNING, " # LogEntry '" + message + "'" + from + " logged" + findCaller());
 	}
 
 	@Override
@@ -132,23 +150,23 @@ public class LogEntry {
 		}
 
 		// Replace configured messages chat styles without user variables
-		String lineInfoMsg = replaceNewline(lineInfo.getValue() == null ? lineInfo.key : lineInfo.getValue());
-		String detailsMsg = replaceNewline(details.getValue() == null ? details.key : details.getValue());
-		String lineDetailsMsg = replaceNewline(LINE_DETAILS.getValue() == null ? LINE_DETAILS.key : LINE_DETAILS.getValue());
+		String lineInfoMsg = replaceNewline(Utils.replaceEnglishChatStyles(lineInfo.getValue() == null ? lineInfo.key : lineInfo.getValue()));
+		String detailsMsg = replaceNewline(Utils.replaceEnglishChatStyles(details.getValue() == null ? details.key : details.getValue()));
+		String lineDetailsMsg = replaceNewline(Utils.replaceEnglishChatStyles(LINE_DETAILS.getValue() == null ? LINE_DETAILS.key : LINE_DETAILS.getValue()));
 
 		if (node == null)
-			return String.format(detailsMsg.stripLeading(), message); // Remove line beginning spaces
+			return String.format(detailsMsg.replaceAll("^\\s+", ""), message); // Remove line beginning spaces
 
 		Config c = node.getConfig();
 		String from = this.from;
 
 		if (!from.isEmpty())
-			from = ChatColor.GRAY + "   " + from + "\n";
+			from = "   " + from + "\n";
 
 		return
-			String.format(lineInfoMsg, node.getLine(), c.getFileName()) +
-			String.format(detailsMsg, TextComponentParser.instance().escape(message)) + from +
-			String.format(lineDetailsMsg, TextComponentParser.instance().escape(node.save().trim()));
+			String.format(lineInfoMsg, String.valueOf(node.getLine()), c.getFileName()) + // String.valueOf is to convert the line number (int) to a String
+			String.format(detailsMsg, message.replaceAll("§", "&")) + from +
+			String.format(lineDetailsMsg, node.save().trim().replaceAll("§", "&"));
 	}
 
 	private String replaceNewline(String s) {

@@ -66,7 +66,7 @@ public final class Converters {
 		synchronized (CONVERTERS) {
 			if (exactConverterExists_i(fromType, toType)) {
 				throw new SkriptAPIException(
-						"A Converter from '" + fromType + "' to '" + toType + "' already exists!"
+					"A Converter from '" + fromType + "' to '" + toType + "' already exists!"
 				);
 			}
 			CONVERTERS.add(info);

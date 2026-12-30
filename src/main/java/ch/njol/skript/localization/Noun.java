@@ -15,21 +15,21 @@ import java.util.Objects;
  * @author Peter Güttinger
  */
 public class Noun extends Message {
-	
+
 	public static final String GENDERS_SECTION = "genders.";
-	
+
 	// TODO remove NO_GENDER and add boolean/flag uncountable (e.g. Luft: 'die Luft', aber nicht 'eine Luft')
 	public static final int PLURAL = -2, NO_GENDER = -3; // -1 is sometimes used as 'not set'
 	public static final String PLURAL_TOKEN = "x", NO_GENDER_TOKEN = "-";
-	
+
 	@Nullable
 	private String singular, plural;
 	private int gender = 0;
-	
+
 	public Noun(String key) {
 		super(key);
 	}
-	
+
 	@Override
 	protected void onValueChange() {
 		String value = getValue();
@@ -45,54 +45,54 @@ public class Noun extends Message {
 		} else {
 			gender = 0;
 		}
-		PluralPair p = Noun.parsePlural(value);
-		singular = p.singular;
-		plural = p.plural;
+		NonNullPair<String, String> p = Noun.getPlural(value);
+		singular = p.getFirst();
+		plural = p.getSecond();
 		if (gender == PLURAL && !Objects.equals(singular, plural))
 			Skript.warning("Noun '" + key + "' is of gender 'plural', but has different singular and plural values.");
 	}
-	
+
 	@Override
 	public String toString() {
 		validate();
 		return "" + singular;
 	}
-	
+
 	public String toString(boolean plural) {
 		validate();
 		return plural ? "" + this.plural : "" + singular;
 	}
-	
+
 	public String withIndefiniteArticle() {
 		return toString(Language.F_INDEFINITE_ARTICLE);
 	}
-	
+
 	public String getIndefiniteArticle() {
 		validate();
 		return gender == PLURAL || gender == NO_GENDER ? "" : "" + indefiniteArticles.get(gender);
 	}
-	
+
 	public String withDefiniteArticle() {
 		return toString(Language.F_DEFINITE_ARTICLE);
 	}
-	
+
 	public String withDefiniteArticle(boolean plural) {
 		return toString(Language.F_DEFINITE_ARTICLE | (plural ? Language.F_PLURAL : 0));
 	}
-	
+
 	public String getDefiniteArticle() {
 		validate();
 		return gender == PLURAL ? definitePluralArticle : gender == NO_GENDER ? "" : "" + definiteArticles.get(gender);
 	}
-	
+
 	public int getGender() {
 		validate();
 		return gender;
 	}
-	
+
 	/**
 	 * Returns the article appropriate for the given gender & flags.
-	 * 
+	 *
 	 * @param flags
 	 * @return The article with a trailing space (as no article is possible in which case the empty string is returned)
 	 */
@@ -117,7 +117,7 @@ public class Noun extends Message {
 		}
 		return "";
 	}
-	
+
 	/**
 	 * @param flags
 	 * @return <tt>{@link #getArticleWithSpace(int, int) getArticleWithSpace}(getGender(), flags)</tt>
@@ -125,7 +125,7 @@ public class Noun extends Message {
 	public final String getArticleWithSpace(int flags) {
 		return getArticleWithSpace(getGender(), flags);
 	}
-	
+
 	public String toString(int flags) {
 		validate();
 		StringBuilder b = new StringBuilder();
@@ -133,12 +133,12 @@ public class Noun extends Message {
 		b.append((flags & Language.F_PLURAL) != 0 ? plural : singular);
 		return "" + b.toString();
 	}
-	
+
 	public String withAmount(double amount) {
 		validate();
 		return Skript.toString(amount) + " " + (amount == 1 ? singular : plural);
 	}
-	
+
 	public String withAmount(double amount, int flags) {
 		validate();
 		if (amount == 1) {
@@ -158,7 +158,7 @@ public class Noun extends Message {
 		}
 		return Skript.toString(amount) + " " + (amount == 1 ? singular : plural);
 	}
-	
+
 	public String toString(Adjective a, int flags) {
 		validate();
 		StringBuilder b = new StringBuilder();
@@ -168,7 +168,7 @@ public class Noun extends Message {
 		b.append((flags & Language.F_PLURAL) != 0 ? plural : singular);
 		return "" + b.toString();
 	}
-	
+
 	public String toString(Adjective[] adjectives, int flags, boolean and) {
 		validate();
 		if (adjectives.length == 0)
@@ -180,73 +180,49 @@ public class Noun extends Message {
 		b.append(toString(flags));
 		return "" + b.toString();
 	}
-	
+
 	public String getSingular() {
 		validate();
 		return "" + singular;
 	}
-	
+
 	public String getPlural() {
 		validate();
 		return "" + plural;
 	}
-	
+
 	/**
-	 * @param input String with ¦ or : plural markers but without a @gender
+	 * @param s String with ¦ plural markers but without a @gender
 	 * @return (singular, plural)
-	 * @deprecated Use {@link #parsePlural(String)} instead.
 	 */
-	@Deprecated(since = "2.14", forRemoval = true)
-	public static NonNullPair<String, String> getPlural(String input) {
-		PluralPair pair = parsePlural(input);
-		return new NonNullPair<>(pair.singular, pair.plural);
-	}
-
-	/**
-	 * Parses an input string with plural markers into both its singular and plural forms.
-	 * @param input String with ¦ or : plural markers but without an @gender.
-	 * @return (singular, plural). The two will be the same if no markers exist.
-	 */
-	public static PluralPair parsePlural(String input) {
-		StringBuilder singular = new StringBuilder();
-		StringBuilder plural = new StringBuilder();
+	public static NonNullPair<String, String> getPlural(String s) {
+		NonNullPair<String, String> r = new NonNullPair<>("", "");
 		int part = 3; // 1 = singular, 2 = plural, 3 = both
-		char marker = '¦';
-		int markerCount = StringUtils.count(input, marker);
-		if (markerCount == 0 && input.contains(":")) {
-			marker = ':';
-			markerCount = StringUtils.count(input, marker);
-		}
+		int i = StringUtils.count(s, '¦');
 		int last = 0, c = -1;
-		while ((c = input.indexOf(marker, c + 1)) != -1) {
-			String x = input.substring(last, c);
+		while ((c = s.indexOf('¦', c + 1)) != -1) {
+			String x = s.substring(last, c);
 			if ((part & 1) != 0)
-				singular.append(x);
+				r.setFirst(r.getFirst() + x);
 			if ((part & 2) != 0)
-				plural.append(x);
-			part = markerCount >= 2 ? (part % 3) + 1 : (part == 2 ? 3 : 2);
+				r.setSecond(r.getSecond() + x);
+			part = i >= 2 ? (part % 3) + 1 : (part == 2 ? 3 : 2);
 			last = c + 1;
-			markerCount--;
+			i--;
 		}
-		String x = input.substring(last);
+		String x = s.substring(last);
 		if ((part & 1) != 0)
-			singular.append(x);
+			r.setFirst(r.getFirst() + x);
 		if ((part & 2) != 0)
-			plural.append(x);
-		return new PluralPair(singular.toString(), plural.toString());
+			r.setSecond(r.getSecond() + x);
+		return r;
 	}
 
-	/**
-	 * @param singular The singular version of the parsed input.
-	 * @param plural The plural version of the parsed input if it exists, or a copy of the singular version.
-	 */
-	public record PluralPair(String singular, String plural) {}
-	
 	/**
 	 * Normalizes plural markers, i.e. increases the total number of markers to a multiple of 3 without changing the string's meaning.
 	 * <p>
 	 * A @gender at the end of the string will be treated correctly.
-	 * 
+	 *
 	 * @param s Some string
 	 * @return The same string with normalized plural markers
 	 */
@@ -266,9 +242,9 @@ public class Noun extends Message {
 			return s.substring(0, x) + "¦" + s.substring(x) + "¦";
 		return s.substring(0, x) + "¦" + s.substring(x, g) + "¦" + s.substring(g);
 	}
-	
+
 	static final HashMap<String, Integer> genders = new HashMap<>();
-	
+
 	/**
 	 * @param gender Gender id as defined in [language].lang (i.e. without the leading @)
 	 * @param key Key to use in error messages§
@@ -285,7 +261,7 @@ public class Noun extends Message {
 		Skript.warning("Undefined gender '" + gender + "' at " + key);
 		return 0;
 	}
-	
+
 	@Nullable
 	public static String getGenderID(int gender) {
 		if (gender == PLURAL)
@@ -294,10 +270,10 @@ public class Noun extends Message {
 			return NO_GENDER_TOKEN;
 		return Language.get_("genders." + gender + ".id");
 	}
-	
+
 	/**
 	 * Strips the gender identifier from given string and returns the used gender.
-	 * 
+	 *
 	 * @param s String.
 	 * @param key Key to report in case of error.
 	 * @return (stripped string, gender or -1 if none)
@@ -311,11 +287,11 @@ public class Noun extends Message {
 		}
 		return new NonNullPair<>(s, g);
 	}
-	
+
 	static final List<String> indefiniteArticles = new ArrayList<>(3);
 	static final List<String> definiteArticles = new ArrayList<>(3);
 	static String definitePluralArticle = "";
-	
+
 	static {
 		Language.addListener(() -> {
 			genders.clear();
@@ -366,7 +342,7 @@ public class Noun extends Message {
 		}
 		return string;
 	}
-	
+
 	public static boolean isIndefiniteArticle(String s) {
 		return indefiniteArticles.contains(s.toLowerCase());
 	}
@@ -378,5 +354,5 @@ public class Noun extends Message {
 	public static String toString(String singular, String plural, int gender, int flags) {
 		return getArticleWithSpace(gender, flags) + ((flags & Language.F_PLURAL) != 0 ? plural : singular);
 	}
-	
+
 }

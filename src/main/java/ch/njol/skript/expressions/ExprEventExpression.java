@@ -16,7 +16,7 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Provided for convenience: one can write 'event-world' instead of only 'world' to distinguish between the event-world and the loop-world.
- * 
+ *
  * @author Peter Güttinger
  */
 @NoDoc

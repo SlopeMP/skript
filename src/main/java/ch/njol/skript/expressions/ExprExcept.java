@@ -2,7 +2,7 @@ package ch.njol.skript.expressions;
 
 import ch.njol.skript.Skript;
 import ch.njol.skript.doc.Description;
-import ch.njol.skript.doc.Example;
+import ch.njol.skript.doc.Examples;
 import ch.njol.skript.doc.Name;
 import ch.njol.skript.doc.Since;
 import ch.njol.skript.expressions.base.WrapperExpression;
@@ -20,20 +20,17 @@ import java.lang.reflect.Array;
 
 @Name("Except")
 @Description("Filter a list by providing objects to be excluded.")
-@Example("""
-	spawn zombie at location(0, 0, 0):
-		hide entity from all players except {_player}
-	""")
-@Example("""
-	set {_items::*} to a copper ingot, an iron ingot and a gold ingot
-	set {_except::*} to {_items::*} excluding copper ingot
+@Examples("""
+	spawn zombie at position(0, 0, 0, 90, 25) in {_instance}:
+		set auto viewability of entity to false
+		add all players except {_player} to viewers of entity
 	""")
 @Since("2.12")
 public class ExprExcept extends WrapperExpression<Object> {
 
 	static {
 		Skript.registerExpression(ExprExcept.class, Object.class, ExpressionType.COMBINED,
-				"%objects% (except|excluding|not including) %objects%");
+			"%objects% (except|excluding|not including) %objects%");
 	}
 
 	private Expression<?> exclude;

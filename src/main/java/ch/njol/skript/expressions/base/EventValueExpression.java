@@ -77,7 +77,7 @@ public class EventValueExpression<T> extends SimpleExpression<T> implements Defa
 	 * @return The registered {@link SyntaxInfo}.
 	 */
 	public static <E extends EventValueExpression<T>, T> SyntaxInfo.Expression.Builder<? extends SyntaxInfo.Expression.Builder<?, E, T>, E, T> infoBuilder(
-			Class<E> expressionClass, Class<T> returnType, String... patterns) {
+		Class<E> expressionClass, Class<T> returnType, String... patterns) {
 		for (int i = 0; i < patterns.length; i++) {
 			patterns[i] = "[the] " + patterns[i];
 		}
@@ -279,7 +279,7 @@ public class EventValueExpression<T> extends SimpleExpression<T> implements Defa
 				Resolution<?, ? extends T> resolution = resolve(event, NO_CONVERSION_FLAGS);
 				if (resolution.multiple()) {
 					log.printError("There are multiple " + input(true) + " in " + Utils.a(parser.getCurrentEventName()) + " event. " +
-							"You must define which " + input(false) + " to use.");
+						"You must define which " + input(false) + " to use.");
 					return false;
 				}
 				resolution = resolve(event);

@@ -3,8 +3,8 @@ package org.skriptlang.skript.lang.entry;
 import ch.njol.skript.ScriptLoader;
 import ch.njol.skript.config.Node;
 import ch.njol.skript.config.SimpleNode;
-import org.skriptlang.skript.lang.entry.EntryValidator.EntryValidatorBuilder;
 import org.jetbrains.annotations.Nullable;
+import org.skriptlang.skript.lang.entry.EntryValidator.EntryValidatorBuilder;
 
 /**
  * An entry based on {@link SimpleNode}s containing a key and a value.

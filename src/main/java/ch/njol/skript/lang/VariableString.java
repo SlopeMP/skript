@@ -1,3 +1,21 @@
+/**
+ *   This file is part of Skript.
+ *
+ *  Skript is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 3 of the License, or
+ *  (at your option) any later version.
+ *
+ *  Skript is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *  GNU General Public License for more details.
+ *
+ *  You should have received a copy of the GNU General Public License
+ *  along with Skript.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ * Copyright Peter Güttinger, SkriptLang team and contributors
+ */
 package ch.njol.skript.lang;
 
 import ch.njol.skript.Skript;
@@ -13,8 +31,7 @@ import ch.njol.skript.log.SkriptLogger;
 import ch.njol.skript.registrations.Classes;
 import ch.njol.skript.structures.StructVariables.DefaultVariables;
 import ch.njol.skript.util.StringMode;
-import ch.njol.skript.util.chat.ChatMessages;
-import ch.njol.skript.util.chat.MessageComponent;
+import ch.njol.skript.util.Utils;
 import ch.njol.util.Kleenean;
 import ch.njol.util.StringUtils;
 import ch.njol.util.coll.CollectionUtils;
@@ -23,9 +40,7 @@ import com.google.common.collect.Lists;
 import org.bukkit.event.Event;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.skriptlang.skript.bukkit.text.elements.expressions.ExprColored;
 import org.skriptlang.skript.lang.script.Script;
-import ch.njol.skript.lang.simplification.SimplifiedLiteral;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -39,14 +54,21 @@ import java.util.stream.Collectors;
  */
 public class VariableString implements Expression<String> {
 
-	private final @Nullable Script script;
+	@Nullable
+	private final Script script;
 	protected final String original;
 
-	private final Object[] strings;
-	private final boolean isSimple;
-	private final @Nullable String simple;
 
+	private final Object @Nullable [] strings;
+
+
+	private Object @Nullable [] stringsUnformatted;
+	private final boolean isSimple;
+
+	@Nullable
+	private final String simple, simpleUnformatted;
 	private final StringMode mode;
+
 
 	/**
 	 * Creates a new VariableString which does not contain variables.
@@ -54,18 +76,16 @@ public class VariableString implements Expression<String> {
 	 * @param input Content for string.
 	 */
 	protected VariableString(String input) {
-		// this doesn't contain variables, so this wasn't done in newInstance!
-		input = input.replace("%%", "%");
+		this.isSimple = true;
+		this.simpleUnformatted = input.replace("%%", "%"); // This doesn't contain variables, so this wasn't done in newInstance!
+		this.simple = Utils.replaceChatStyles(simpleUnformatted);
+
+		this.original = simple;
+		this.strings = null;
+		this.mode = StringMode.MESSAGE;
 
 		ParserInstance parser = getParser();
 		this.script = parser.isActive() ? parser.getCurrentScript() : null;
-		this.original = input;
-
-		this.strings = null;
-		this.isSimple = true;
-		this.simple = input;
-
-		this.mode = StringMode.MESSAGE;
 	}
 
 	/**
@@ -76,21 +96,38 @@ public class VariableString implements Expression<String> {
 	 * @param mode String mode.
 	 */
 	private VariableString(String original, Object[] strings, StringMode mode) {
+		this.original = original;
+		this.strings = new Object[strings.length];
+		this.stringsUnformatted = new Object[strings.length];
+
 		ParserInstance parser = getParser();
 		this.script = parser.isActive() ? parser.getCurrentScript() : null;
-		this.original = original;
 
-		this.strings = strings;
-		this.isSimple = false;
-		this.simple = null;
+		// Construct unformatted string and components
+		for (int i = 0; i < strings.length; i++) {
+			Object object = strings[i];
+			if (object instanceof String) {
+				this.strings[i] = Utils.replaceChatStyles((String) object);
+			} else {
+				this.strings[i] = object;
+			}
+
+			// For unformatted string, don't format stuff
+			this.stringsUnformatted[i] = object;
+		}
 
 		this.mode = mode;
+
+		this.isSimple = false;
+		this.simple = null;
+		this.simpleUnformatted = null;
 	}
 
 	/**
 	 * Prints errors
 	 */
-	public static @Nullable VariableString newInstance(String input) {
+	@Nullable
+	public static VariableString newInstance(String input) {
 		return newInstance(input, StringMode.MESSAGE);
 	}
 
@@ -101,7 +138,8 @@ public class VariableString implements Expression<String> {
 	 * @param original Unquoted string to parse.
 	 * @return A new VariableString instance.
 	 */
-	public static @Nullable VariableString newInstance(String original, StringMode mode) {
+	@Nullable
+	public static VariableString newInstance(String original, StringMode mode) {
 		if (mode != StringMode.VARIABLE_NAME && !isQuotedCorrectly(original, false))
 			return null;
 
@@ -311,7 +349,8 @@ public class VariableString implements Expression<String> {
 	 * @param args Quoted strings - This is not checked!
 	 * @return a new array containing all newly created VariableStrings, or null if one is invalid
 	 */
-	public static VariableString @Nullable [] makeStringsFromQuoted(List<String> args) {
+	@Nullable
+	public static VariableString[] makeStringsFromQuoted(List<String> args) {
 		VariableString[] strings = new VariableString[args.size()];
 		for (int i = 0; i < args.size(); i++) {
 			assert args.get(i).startsWith("\"") && args.get(i).endsWith("\"");
@@ -324,15 +363,17 @@ public class VariableString implements Expression<String> {
 	}
 
 	/**
-	 * @deprecated Use {@link #toString(Event)} as the behavior is the same.
+	 * Parses all expressions in the string and returns it.
+	 * Does not parse formatting codes!
+	 * @param event Event to pass to the expressions.
+	 * @return The input string with all expressions replaced.
 	 */
-	@Deprecated(since = "2.15", forRemoval = true)
 	public String toUnformattedString(Event event) {
 		if (isSimple) {
-			assert simple != null;
-			return simple;
+			assert simpleUnformatted != null;
+			return simpleUnformatted;
 		}
-		Object[] strings = this.strings;
+		Object[] strings = this.stringsUnformatted;
 		assert strings != null;
 		StringBuilder builder = new StringBuilder();
 		for (Object string : strings) {
@@ -416,7 +457,8 @@ public class VariableString implements Expression<String> {
 	 *
 	 * @return List<String> of all possible super class code names.
 	 */
-	public @NotNull List<String> getDefaultVariableNames(String variableName, Event event) {
+	@NotNull
+	public List<String> getDefaultVariableNames(String variableName, Event event) {
 		if (script == null || mode != StringMode.VARIABLE_NAME)
 			return Lists.newArrayList();
 
@@ -441,9 +483,6 @@ public class VariableString implements Expression<String> {
 			if (!(object instanceof Expression)) {
 				typeHints.forEach(builder -> builder.append(object));
 				continue;
-			}
-			if (hintIndex >= savedHints.length) {
-				break;
 			}
 			StringBuilder[] current = typeHints.toArray(new StringBuilder[0]);
 			for (ClassInfo<?> classInfo : Classes.getAllSuperClassInfos(savedHints[hintIndex])) {
@@ -516,8 +555,9 @@ public class VariableString implements Expression<String> {
 	}
 
 	@Override
+	@Nullable
 	@SuppressWarnings("unchecked")
-	public <R> @Nullable Expression<? extends R> getConvertedExpression(Class<R>... to) {
+	public <R> Expression<? extends R> getConvertedExpression(Class<R>... to) {
 		if (CollectionUtils.containsSuperclass(to, String.class))
 			return (Expression<? extends R>) this;
 		return ConvertedExpression.newInstance(this, to);
@@ -529,12 +569,13 @@ public class VariableString implements Expression<String> {
 	}
 
 	@Override
-	public Class<?> @Nullable [] acceptChange(ChangeMode mode) {
+	@Nullable
+	public Class<?>[] acceptChange(ChangeMode mode) {
 		return null;
 	}
 
 	@Override
-	public void change(Event event, Object @Nullable [] delta, ChangeMode mode) throws UnsupportedOperationException {
+	public void change(Event event, @Nullable Object[] delta, ChangeMode mode) throws UnsupportedOperationException {
 		throw new UnsupportedOperationException();
 	}
 
@@ -573,6 +614,7 @@ public class VariableString implements Expression<String> {
 		return this;
 	}
 
+	@SuppressWarnings("unchecked")
 	public static <T> Expression<T> setStringMode(Expression<T> expression, StringMode mode) {
 		if (expression instanceof ExpressionList) {
 			Expression<?>[] expressions = ((ExpressionList<?>) expression).getExpressions();
@@ -582,7 +624,6 @@ public class VariableString implements Expression<String> {
 				expressions[i] = setStringMode(expr, mode);
 			}
 		} else if (expression instanceof VariableString) {
-			//noinspection unchecked
 			return (Expression<T>) ((VariableString) expression).setMode(mode);
 		}
 		return expression;
@@ -590,105 +631,7 @@ public class VariableString implements Expression<String> {
 
 	@Override
 	public Expression<String> simplify() {
-		if (isSimple)
-			return SimplifiedLiteral.fromExpression(this);
-		if (this.strings == null || Arrays.stream(this.strings).allMatch(o -> o instanceof Literal))
-			return SimplifiedLiteral.fromExpression(this);
 		return this;
-	}
-
-	/**
-	 * Gets message components from this string. Formatting is parsed only
-	 * in simple parts for security reasons.
-	 * @param event Currently running event.
-	 * @return Message components.
-	 * @deprecated See {@link org.skriptlang.skript.bukkit.text.TextComponentParser}.
-	 */
-	@Deprecated(since = "2.15", forRemoval = true)
-	public List<MessageComponent> getMessageComponents(Event event) {
-		return getMessageComponents(event, null);
-	}
-
-	/**
-	 * Gets message components from this string. Formatting is parsed only
-	 * in simple parts for security reasons. Providing a StringBuilder allows an unformatted output
-	 * identical to {@link #toUnformattedString(Event)} while only evaluating any expressions once.
-	 *
-	 * @param event Currently running event.
-	 * @param unformattedBuilder Unformatted string to append to.
-	 * @return Message components.
-	 * @deprecated See {@link org.skriptlang.skript.bukkit.text.TextComponentParser}.
-	 */
-	@Deprecated(since = "2.15", forRemoval = true)
-	public List<MessageComponent> getMessageComponents(Event event, @Nullable StringBuilder unformattedBuilder) {
-		if (isSimple) { // Trusted, constant string in a script
-			assert simple != null;
-			return ChatMessages.parse(simple);
-		}
-
-		// Parse formatting
-		Object[] strings = this.strings;
-		assert strings != null;
-		List<MessageComponent> message = new ArrayList<>(); // At least this much space
-		for (Object string : strings) {
-			// Convert it to plain text
-			String text = null;
-			if (string instanceof Expression<?> expression) {
-				text = Classes.toString(expression.getArray(event), true, mode);
-				if (unformattedBuilder != null)
-					unformattedBuilder.append(text);
-				// Special case: user wants to process formatting
-				if (string instanceof ExprColored exprColored && exprColored.isUnsafeFormat()) {
-					message.addAll(ChatMessages.parse(text));
-					continue;
-				}
-			}
-
-			assert text != null;
-			List<MessageComponent> components = ChatMessages.fromParsedString(text);
-			if (!message.isEmpty()) { // Copy styles from previous component
-				int startSize = message.size();
-				for (int i = 0; i < components.size(); i++) {
-					MessageComponent plain = components.get(i);
-					ChatMessages.copyStyles(message.get(startSize + i - 1), plain);
-					message.add(plain);
-				}
-			} else {
-				message.addAll(components);
-			}
-		}
-
-		return message;
-	}
-
-	/**
-	 * Gets message components from this string. Formatting is parsed
-	 * everywhere, which is a potential security risk.
-	 * @param event Currently running event.
-	 * @return Message components.
-	 * @deprecated See {@link org.skriptlang.skript.bukkit.text.TextComponentParser}.
-	 */
-	@Deprecated(since = "2.15", forRemoval = true)
-	public List<MessageComponent> getMessageComponentsUnsafe(Event event) {
-		if (isSimple) { // Trusted, constant string in a script
-			assert simple != null;
-			return ChatMessages.parse(simple);
-		}
-
-		return ChatMessages.parse(toUnformattedString(event));
-	}
-
-	/**
-	 * Parses all expressions in the string and returns it in chat JSON format.
-	 *
-	 * @param event Event to pass to the expressions.
-	 * @return The input string with all expressions replaced.
-	 * @deprecated See {@link org.skriptlang.skript.bukkit.text.TextComponentParser} and
-	 *  {@link net.kyori.adventure.text.serializer.json.JSONComponentSerializer}.
-	 */
-	@Deprecated(since = "2.15", forRemoval = true)
-	public String toChatString(Event event) {
-		return ChatMessages.toJson(getMessageComponents(event));
 	}
 
 }

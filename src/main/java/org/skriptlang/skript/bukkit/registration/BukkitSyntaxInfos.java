@@ -43,7 +43,7 @@ public final class BukkitSyntaxInfos {
 		 */
 		@Contract("_, _, _, _, _ -> new")
 		static <E extends SkriptEvent> Event<E> simple(Class<E> eventClass, Supplier<E> instanceSupplier,
-			String name, Class<? extends org.bukkit.event.Event> bukkitEventClass, String... patterns) {
+													   String name, Class<? extends org.bukkit.event.Event> bukkitEventClass, String... patterns) {
 			return builder(eventClass, name)
 				.supplier(instanceSupplier)
 				.addEvent(bukkitEventClass)

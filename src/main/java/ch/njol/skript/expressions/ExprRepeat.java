@@ -1,29 +1,28 @@
 package ch.njol.skript.expressions;
 
+
 import ch.njol.skript.Skript;
 import ch.njol.skript.doc.Description;
-import ch.njol.skript.doc.Example;
+import ch.njol.skript.doc.Examples;
 import ch.njol.skript.doc.Name;
 import ch.njol.skript.doc.Since;
 import ch.njol.skript.lang.Expression;
 import ch.njol.skript.lang.ExpressionType;
-import ch.njol.skript.lang.Literal;
 import ch.njol.skript.lang.SkriptParser.ParseResult;
 import ch.njol.skript.lang.util.SimpleExpression;
 import ch.njol.util.Kleenean;
 import ch.njol.util.StringUtils;
 import org.bukkit.event.Event;
-import org.jetbrains.annotations.Nullable;
-import ch.njol.skript.lang.simplification.SimplifiedLiteral;
+import org.eclipse.jdt.annotation.Nullable;
 
 @Name("Repeat String")
 @Description("Repeats inputted strings a given amount of times.")
-@Example("""
-	broadcast nl and nl repeated 200 times
-	broadcast "Hello World " repeated 5 times
-	if "aa" repeated 2 times is "aaaa":
-		broadcast "Ahhhh" repeated 100 times
-	""")
+@Examples({
+	"broadcast nl and nl repeated 200 times",
+	"broadcast \"Hello World \" repeated 5 times",
+	"if \"aa\" repeated 2 times is \"aaaa\":",
+	"\tbroadcast \"Ahhhh\" repeated 100 times"
+})
 @Since("2.8.0")
 public class ExprRepeat extends SimpleExpression<String> {
 
@@ -57,13 +56,6 @@ public class ExprRepeat extends SimpleExpression<String> {
 	@Override
 	public Class<? extends String> getReturnType() {
 		return String.class;
-	}
-
-	@Override
-	public Expression<? extends String> simplify() {
-		if (strings instanceof Literal<String> && repeatCount instanceof Literal<Integer>)
-			return SimplifiedLiteral.fromExpression(this);
-		return this;
 	}
 
 	@Override

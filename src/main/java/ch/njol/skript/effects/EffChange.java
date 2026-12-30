@@ -65,20 +65,20 @@ import java.util.logging.Level;
 public class EffChange extends Effect {
 
 	private static final Patterns<ChangeMode> PATTERNS = new Patterns<>(new Object[][] {
-			{"(add|give) %objects% to %~objects%", ChangeMode.ADD},
-			{"increase %~objects% by %objects%", ChangeMode.ADD},
-			{"give %~objects% %objects%", ChangeMode.ADD},
+		{"(add|give) %objects% to %~objects%", ChangeMode.ADD},
+		{"increase %~objects% by %objects%", ChangeMode.ADD},
+		{"give %~objects% %objects%", ChangeMode.ADD},
 
-			{"set %~objects% to %objects%", ChangeMode.SET},
+		{"set %~objects% to %objects%", ChangeMode.SET},
 
-			{"remove (all|every) %objects% from %~objects%", ChangeMode.REMOVE_ALL},
+		{"remove (all|every) %objects% from %~objects%", ChangeMode.REMOVE_ALL},
 
-			{"(remove|subtract) %objects% from %~objects%", ChangeMode.REMOVE},
-			{"(reduce|decrease) %~objects% by %objects%", ChangeMode.REMOVE},
+		{"(remove|subtract) %objects% from %~objects%", ChangeMode.REMOVE},
+		{"(reduce|decrease) %~objects% by %objects%", ChangeMode.REMOVE},
 
-			{"(delete|clear) %~objects%", ChangeMode.DELETE},
+		{"(delete|clear) %~objects%", ChangeMode.DELETE},
 
-			{"reset %~objects%", ChangeMode.RESET}
+		{"reset %~objects%", ChangeMode.RESET}
 	});
 
 	static {

@@ -2,22 +2,17 @@ package ch.njol.skript.effects;
 
 import ch.njol.skript.Skript;
 import ch.njol.skript.classes.Changer.ChangeMode;
-import ch.njol.skript.doc.Description;
-import ch.njol.skript.doc.Example;
-import ch.njol.skript.doc.Keywords;
-import ch.njol.skript.doc.Name;
-import ch.njol.skript.doc.Since;
+import ch.njol.skript.doc.*;
 import ch.njol.skript.lang.Effect;
 import ch.njol.skript.lang.Expression;
 import ch.njol.skript.lang.ExpressionList;
 import ch.njol.skript.lang.SkriptParser.ParseResult;
 import ch.njol.skript.lang.Variable;
 import ch.njol.skript.registrations.Classes;
-import ch.njol.skript.variables.HintManager;
 import ch.njol.skript.variables.Variables;
 import ch.njol.util.Kleenean;
 import org.bukkit.event.Event;
-import org.jetbrains.annotations.Nullable;
+import org.eclipse.jdt.annotation.Nullable;
 
 import java.util.*;
 
@@ -26,14 +21,14 @@ import java.util.*;
 	"Copies objects into a variable. When copying a list over to another list, the source list and its sublists are also copied over.",
 	"<strong>Note: Copying a value into a variable/list will overwrite the existing data.</strong>"
 })
-@Example("""
-	set {_foo::bar} to 1
-	set {_foo::sublist::foobar} to "hey"
-	copy {_foo::*} to {_copy::*}
-	broadcast indices of {_copy::*} # bar, sublist
-	broadcast {_copy::bar} # 1
-	broadcast {_copy::sublist::foobar} # "hey!"
-	""")
+@Examples({
+	"set {_foo::bar} to 1",
+	"set {_foo::sublist::foobar} to \"hey\"",
+	"copy {_foo::*} to {_copy::*}",
+	"broadcast indices of {_copy::*} # bar, sublist",
+	"broadcast {_copy::bar} # 1",
+	"broadcast {_copy::sublist::foobar} # \"hey!\""
+})
 @Since("2.8.0")
 @Keywords({"clone", "variable", "list"})
 public class EffCopy extends Effect {
@@ -65,16 +60,6 @@ public class EffCopy extends Effect {
 				return false;
 			}
 		}
-
-		// set type hints for destination(s) if applicable
-		Class<?>[] sourceHints = source.possibleReturnTypes();
-		HintManager hintManager = getParser().getHintManager();
-		for (Variable<?> destination : destinations) {
-			if (HintManager.canUseHints(destination)) {
-				hintManager.set(destination, sourceHints);
-			}
-		}
-
 		return true;
 	}
 
@@ -86,9 +71,9 @@ public class EffCopy extends Effect {
 			Object[] clone = (Object[]) Classes.clone(source.getArray(event));
 			if (clone.length == 0)
 				mode = ChangeMode.DELETE;
-            for (Variable<?> dest : destinations)
-                dest.change(event, clone, mode);
-            return;
+			for (Variable<?> dest : destinations)
+				dest.change(event, clone, mode);
+			return;
 		}
 
 		Map<String, Object> source = copyMap((Map<String, Object>) ((Variable<?>) this.source).getRaw(event));
@@ -101,7 +86,7 @@ public class EffCopy extends Effect {
 			destination.change(event, null, ChangeMode.DELETE);
 			if (source == null)
 				continue;
-	
+
 			String target = destination.getName().getSingle(event);
 			target = target.substring(0, target.length() - (Variable.SEPARATOR + "*").length());
 			set(event, target, source, destination.isLocal());
@@ -120,12 +105,12 @@ public class EffCopy extends Effect {
 			return null;
 		Map<String, Object> copy = new HashMap<>(map.size());
 		map.forEach((key, value) -> {
-            if (value instanceof Map) {
-                copy.put(key, copyMap((Map<String, Object>) value));
+			if (value instanceof Map) {
+				copy.put(key, copyMap((Map<String, Object>) value));
 				return;
 			}
-            copy.put(key, Classes.clone(value));
-        });
+			copy.put(key, Classes.clone(value));
+		});
 		return copy;
 	}
 
@@ -144,15 +129,15 @@ public class EffCopy extends Effect {
 	private static List<Variable<?>> unwrapExpressionList(ExpressionList<?> expressionList) {
 		Expression<?>[] expressions = expressionList.getExpressions();
 		List<Variable<?>> destinations = new ArrayList<>();
-        for (Expression<?> expression : expressions) {
-            if (expression instanceof Variable<?>) {
-                destinations.add((Variable<?>) expression);
-                continue;
-            }
-            if (!(expression instanceof ExpressionList<?>))
-                return null;
-            destinations.addAll(unwrapExpressionList((ExpressionList<?>) expression));
-        }
+		for (Expression<?> expression : expressions) {
+			if (expression instanceof Variable<?>) {
+				destinations.add((Variable<?>) expression);
+				continue;
+			}
+			if (!(expression instanceof ExpressionList<?>))
+				return null;
+			destinations.addAll(unwrapExpressionList((ExpressionList<?>) expression));
+		}
 		return destinations;
 	}
 

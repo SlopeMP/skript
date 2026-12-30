@@ -4,12 +4,10 @@ import ch.njol.skript.Skript;
 import ch.njol.skript.lang.SkriptParser.ParseResult;
 import ch.njol.skript.lang.parser.ParserInstance;
 import ch.njol.skript.lang.util.ContextlessEvent;
-import ch.njol.skript.test.runner.TestMode;
 import ch.njol.util.Kleenean;
 import org.bukkit.event.Event;
 import org.jetbrains.annotations.Nullable;
 import org.skriptlang.skript.lang.script.Script;
-import org.skriptlang.skript.lang.script.ScriptWarning;
 
 /**
  * Represents a condition that can be simplified during initialization.
@@ -24,7 +22,7 @@ public class SimplifiedCondition extends Condition {
 	 * @return A new {@link SimplifiedCondition}.
 	 */
 	public static Condition fromCondition(Condition original) {
-		return fromCondition(original, (!TestMode.ENABLED || TestMode.DEV_MODE));
+		return fromCondition(original, false);
 	}
 
 	/**
@@ -45,7 +43,7 @@ public class SimplifiedCondition extends Condition {
 		if (warn) {
 			ParserInstance parser = ParserInstance.get();
 			Script script = parser.isActive() ? parser.getCurrentScript() : null;
-			if (script != null && !script.suppressesWarning(ScriptWarning.CONSTANT_CONDITION)) {
+			if (script != null) {
 				Skript.warning("The condition '" + original.toString(event, Skript.debug()) + "' will always be " + (result ? "true" : "false") + ".");
 			}
 		}

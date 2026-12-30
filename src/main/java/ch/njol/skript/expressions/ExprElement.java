@@ -17,26 +17,25 @@ import ch.njol.util.StringUtils;
 import ch.njol.util.coll.CollectionUtils;
 import ch.njol.util.coll.iterator.EmptyIterator;
 import com.google.common.collect.Iterators;
-import com.google.common.collect.Lists;
 import org.apache.commons.lang.ArrayUtils;
 import org.apache.commons.lang3.function.TriFunction;
 import org.bukkit.event.Event;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.skriptlang.skript.lang.util.SkriptQueue;
 
 import java.lang.reflect.Array;
-import java.util.*;
-import java.util.concurrent.ThreadLocalRandom;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Map;
+import java.util.WeakHashMap;
 import java.util.function.BiFunction;
 import java.util.function.Function;
-import java.util.stream.IntStream;
 
 @Name("Elements")
 @Description({
-		"The first, last, range or a random element of a set, e.g. a list variable, or a queue.",
-		"Asking for elements from a queue will also remove them from the queue, see the new queue expression for more information.",
-		"See also: <a href='#ExprRandom'>random expression</a>"
+	"The first, last, range or a random element of a set, e.g. a list variable, or a queue.",
+	"Asking for elements from a queue will also remove them from the queue, see the new queue expression for more information.",
+	"See also: <a href='#ExprRandom'>random expression</a>"
 })
 @Example("broadcast the first 3 elements of {top players::*}")
 @Example("set {_last} to last element of {top players::*}")
@@ -49,12 +48,11 @@ import java.util.stream.IntStream;
 public class ExprElement<T> extends SimpleExpression<T> implements KeyProviderExpression<T> {
 
 	private static final Patterns<ElementType[]> PATTERNS = new Patterns<>(new Object[][]{
-			{"[the] (first|1:last) element [out] (of|in) %objects%", new ElementType[]{ElementType.FIRST_ELEMENT, ElementType.LAST_ELEMENT}},
-			{"[the] (first|1:last) %integer% elements [out] (of|in) %objects%", new ElementType[]{ElementType.FIRST_X_ELEMENTS, ElementType.LAST_X_ELEMENTS}},
-			{"[a] random element [out] (of|in) %objects%", new ElementType[]{ElementType.RANDOM}},
-			{"%integer% random [:distinct] elements [out] (of|in) %objects%", new ElementType[]{ElementType.RANDOM_ELEMENTS, ElementType.RANDOM_DISTINCT_ELEMENTS}},
-			{"[the] %integer%(st|nd|rd|th) [1:[to] last] element [out] (of|in) %objects%", new ElementType[]{ElementType.ORDINAL, ElementType.TAIL_END_ORDINAL}},
-			{"[the] elements (from|between) %integer% (to|and) %integer% [out] (of|in) %objects%", new ElementType[]{ElementType.RANGE}},
+		{"[the] (first|1:last) element [out] (of|in) %objects%", new ElementType[]{ElementType.FIRST_ELEMENT, ElementType.LAST_ELEMENT}},
+		{"[the] (first|1:last) %integer% elements [out] (of|in) %objects%", new ElementType[]{ElementType.FIRST_X_ELEMENTS, ElementType.LAST_X_ELEMENTS}},
+		{"[a] random element [out] (of|in) %objects%", new ElementType[]{ElementType.RANDOM}},
+		{"[the] %integer%(st|nd|rd|th) [1:[to] last] element [out] (of|in) %objects%", new ElementType[]{ElementType.ORDINAL, ElementType.TAIL_END_ORDINAL}},
+		{"[the] elements (from|between) %integer% (to|and) %integer% [out] (of|in) %objects%", new ElementType[]{ElementType.RANGE}},
 	});
 
 	static {
@@ -77,26 +75,6 @@ public class ExprElement<T> extends SimpleExpression<T> implements KeyProviderEx
 				return EmptyIterator.get();
 			Object element = CollectionUtils.getRandom(array);
 			return Iterators.singletonIterator(element);
-		}),
-		RANDOM_ELEMENTS((iterator, amount) -> {
-			Object[] array = Iterators.toArray(iterator, Object.class);
-			if (array.length == 0)
-				return EmptyIterator.get();
-			return IntStream.range(0, amount).mapToObj(ignored -> CollectionUtils.getRandom(array)).iterator();
-		}),
-		RANDOM_DISTINCT_ELEMENTS((iterator, amount) -> {
-			List<Object> remaining = Lists.newArrayList(iterator);
-			if (remaining.isEmpty())
-				return EmptyIterator.get();
-			Random random = ThreadLocalRandom.current();
-			return IntStream.range(0, Math.min(amount, remaining.size()))
-				.mapToObj(ignored -> {
-					int index = random.nextInt(remaining.size());
-					Object element = remaining.get(index);
-					remaining.remove(index);
-					return element;
-				})
-				.iterator();
 		}),
 		ORDINAL((iterator, index) -> {
 			Iterators.advance(iterator, index - 1);
@@ -161,17 +139,13 @@ public class ExprElement<T> extends SimpleExpression<T> implements KeyProviderEx
 		switch (type = types[parseResult.mark]) {
 			case RANGE:
 				endIndex = (Expression<Integer>) expressions[1];
-			case FIRST_X_ELEMENTS, LAST_X_ELEMENTS, RANDOM_ELEMENTS, ORDINAL, TAIL_END_ORDINAL:
+			case FIRST_X_ELEMENTS, LAST_X_ELEMENTS, ORDINAL, TAIL_END_ORDINAL:
 				startIndex = (Expression<Integer>) expressions[0];
 				break;
 			default:
 				startIndex = null;
 				break;
 		}
-
-		if (type == ElementType.RANDOM_ELEMENTS && parseResult.hasTag("distinct"))
-			this.type = ElementType.RANDOM_DISTINCT_ELEMENTS;
-
 		this.keyed = KeyProviderExpression.canReturnKeys(this.expr);
 		return LiteralUtils.canInitSafely(expr);
 	}
@@ -189,11 +163,7 @@ public class ExprElement<T> extends SimpleExpression<T> implements KeyProviderEx
 		Iterator<? extends T> iterator;
 		if (expr.isSingle()) {
 			T single = expr.getSingle(event);
-			if (single instanceof SkriptQueue queue) {
-				return this.getFromQueue(event, queue);
-			} else {
-				iterator = transformIterator(event, Iterators.singletonIterator(single));
-			}
+			iterator = transformIterator(event, Iterators.singletonIterator(single));
 		} else {
 			iterator = transformIterator(event, expr.iterator(event));
 		}
@@ -216,9 +186,6 @@ public class ExprElement<T> extends SimpleExpression<T> implements KeyProviderEx
 	public @Nullable Iterator<? extends T> iterator(Event event) {
 		if (expr.isSingle()) {
 			T single = expr.getSingle(event);
-			if (single instanceof SkriptQueue queue) {
-				return Optional.ofNullable(getFromQueue(event, queue)).map(Iterators::forArray).orElse(null);
-			}
 			return Iterators.singletonIterator(single);
 		}
 		Iterator<? extends T> iterator = expr.iterator(event);
@@ -249,50 +216,6 @@ public class ExprElement<T> extends SimpleExpression<T> implements KeyProviderEx
 				return EmptyIterator.get();
 		}
 		return type.apply(iterator, startIndex, endIndex);
-	}
-
-	@SuppressWarnings("unchecked")
-	private T @Nullable [] getFromQueue(Event event, SkriptQueue queue) {
-		if (queue == null)
-			return null;
-		Integer startIndex = 0, endIndex = 0;
-		if (this.startIndex != null) {
-			startIndex = this.startIndex.getSingle(event);
-			if (startIndex == null || startIndex <= 0 && type != ElementType.RANGE)
-				return null;
-		}
-		if (this.endIndex != null) {
-			endIndex = this.endIndex.getSingle(event);
-			if (endIndex == null)
-				return null;
-		}
-		return switch (type) {
-			case FIRST_ELEMENT -> CollectionUtils.array((T) queue.pollFirst());
-			case LAST_ELEMENT -> CollectionUtils.array((T) queue.pollLast());
-			case RANDOM -> {
-				Random random = ThreadLocalRandom.current();
-				yield CollectionUtils.array((T) queue.removeSafely(random.nextInt(0, queue.size())));
-			}
-			case RANDOM_ELEMENTS, RANDOM_DISTINCT_ELEMENTS -> {
-				Random random = ThreadLocalRandom.current();
-				T[] elements = (T[]) Array.newInstance(getReturnType(), Math.min(startIndex, queue.size()));
-				for (int i = 0; i < elements.length; i++)
-					elements[i] = (T) queue.removeSafely(random.nextInt(0, queue.size()));
-				yield elements;
-			}
-			case ORDINAL -> CollectionUtils.array((T) queue.removeSafely(startIndex - 1));
-			case TAIL_END_ORDINAL -> CollectionUtils.array((T) queue.removeSafely(queue.size() - startIndex));
-			case FIRST_X_ELEMENTS -> CollectionUtils.array((T[]) queue.removeRangeSafely(0, startIndex));
-			case LAST_X_ELEMENTS ->
-					CollectionUtils.array((T[]) queue.removeRangeSafely(queue.size() - startIndex, queue.size()));
-			case RANGE -> {
-				boolean reverse = startIndex > endIndex;
-				T[] elements = CollectionUtils.array((T[]) queue.removeRangeSafely(Math.min(startIndex, endIndex) - 1, Math.max(startIndex, endIndex)));
-				if (reverse)
-					ArrayUtils.reverse(elements);
-				yield elements;
-			}
-		};
 	}
 
 	@Override
@@ -327,37 +250,34 @@ public class ExprElement<T> extends SimpleExpression<T> implements KeyProviderEx
 
 	@Override
 	public boolean isSingle() {
-		return switch (type) {
-			case FIRST_X_ELEMENTS, LAST_X_ELEMENTS, RANDOM_ELEMENTS, RANDOM_DISTINCT_ELEMENTS, RANGE -> false;
-			default -> true;
-		};
+		return type != ElementType.FIRST_X_ELEMENTS && type != ElementType.LAST_X_ELEMENTS && type != ElementType.RANGE;
 	}
 
 	@Override
 	public Class<? extends T> getReturnType() {
 		Class<? extends T> returnType = expr.getReturnType();
 		//noinspection unchecked
-		return returnType == SkriptQueue.class ? (Class<? extends T>) Object.class : returnType;
+		return returnType;
 	}
 
 	@Override
 	public Class<? extends T>[] possibleReturnTypes() {
 		Class<? extends T> returnType = expr.getReturnType();
 		//noinspection unchecked
-		return returnType == SkriptQueue.class ? new Class[]{Object.class} : expr.possibleReturnTypes();
+		return expr.possibleReturnTypes();
 	}
 
 	@Override
 	public boolean canReturn(Class<?> returnType) {
-		return returnType == SkriptQueue.class || expr.canReturn(returnType);
+		return expr.canReturn(returnType);
 	}
 
 	@Override
 	public Expression<? extends T> simplify() {
 		if (expr instanceof Literal<?>
-				&& type != ElementType.RANDOM
-				&& (startIndex == null || startIndex instanceof Literal<Integer>)
-				&& (endIndex == null || endIndex instanceof Literal<Integer>)) {
+			&& type != ElementType.RANDOM
+			&& (startIndex == null || startIndex instanceof Literal<Integer>)
+			&& (endIndex == null || endIndex instanceof Literal<Integer>)) {
 			return SimplifiedLiteral.fromExpression(this);
 		}
 		return this;
@@ -383,14 +303,6 @@ public class ExprElement<T> extends SimpleExpression<T> implements KeyProviderEx
 				break;
 			case RANDOM:
 				prefix = "a random";
-				break;
-			case RANDOM_ELEMENTS:
-				assert startIndex != null;
-				prefix = startIndex.toString(event, debug) + " random";
-				break;
-			case RANDOM_DISTINCT_ELEMENTS:
-				assert startIndex != null;
-				prefix = startIndex.toString(event, debug) + " distinct random";
 				break;
 			case ORDINAL:
 			case TAIL_END_ORDINAL:

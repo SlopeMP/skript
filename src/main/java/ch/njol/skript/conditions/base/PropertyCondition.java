@@ -2,7 +2,6 @@ package ch.njol.skript.conditions.base;
 
 import ch.njol.skript.Skript;
 import ch.njol.skript.SkriptAPIException;
-import ch.njol.skript.classes.Changer.ChangeMode;
 import ch.njol.skript.lang.Condition;
 import ch.njol.skript.lang.Expression;
 import ch.njol.skript.lang.SkriptParser.ParseResult;
@@ -89,12 +88,12 @@ public abstract class PropertyCondition<T> extends Condition implements Predicat
 	 * @return A {@link SyntaxInfo} representing the property conditon.
 	 */
 	public static <E extends Condition> SyntaxInfo.Builder<? extends SyntaxInfo.Builder<?, E>, E> infoBuilder(
-			Class<E> condition, PropertyType propertyType, String property, String type) {
+		Class<E> condition, PropertyType propertyType, String property, String type) {
 		if (type.contains("%"))
 			throw new SkriptAPIException("The type argument must not contain any '%'s");
 		return SyntaxInfo.builder(condition)
-				.priority(DEFAULT_PRIORITY)
-				.addPatterns(getPatterns(propertyType, property, type));
+			.priority(DEFAULT_PRIORITY)
+			.addPatterns(getPatterns(propertyType, property, type));
 	}
 
 	/**
@@ -106,7 +105,7 @@ public abstract class PropertyCondition<T> extends Condition implements Predicat
 	 * @deprecated Register the standard way using {@link #infoBuilder(Class, PropertyType, String, String)}
 	 *  to create a {@link SyntaxInfo}.
 	 */
-	@Deprecated(since = "2.14", forRemoval = true)
+	@Deprecated(since = "INSERT VERSION", forRemoval = true)
 	public static void register(Class<? extends Condition> condition, String property, String type) {
 		register(condition, PropertyType.BE, property, type);
 	}
@@ -121,10 +120,10 @@ public abstract class PropertyCondition<T> extends Condition implements Predicat
 	 * @deprecated Register the standard way using {@link #infoBuilder(Class, PropertyType, String, String)}
 	 *  to create a {@link SyntaxInfo}.
 	 */
-	@Deprecated(since = "2.14", forRemoval = true)
+	@Deprecated(since = "INSERT VERSION", forRemoval = true)
 	public static void register(Class<? extends Condition> condition, PropertyType propertyType, String property, String type) {
 		Skript.registerCondition(condition, ConditionType.PROPERTY,
-				getPatterns(propertyType, property, type));
+			getPatterns(propertyType, property, type));
 	}
 
 	/**
@@ -170,7 +169,7 @@ public abstract class PropertyCondition<T> extends Condition implements Predicat
 	}
 
 	@Override
-	public final boolean check(Event event) {
+	public boolean check(Event event) {
 		return expr.check(event, this, isNegated());
 	}
 
@@ -180,22 +179,6 @@ public abstract class PropertyCondition<T> extends Condition implements Predicat
 	public final boolean test(T value) {
 		return check(value);
 	}
-
-	@Override
-	public void change(Event event, boolean deltaValue, ChangeMode mode) {
-		for (T what : expr.getArray(event)) {
-			change(what, deltaValue, mode);
-		}
-	}
-
-	/**
-	 * Changes the value of the property this condition represents for a property holder.
-	 * @param what The property holder.
-	 * @param deltaValue The new value.
-	 *  This is always false for {@link ChangeMode#DELETE} and {@link ChangeMode#RESET}.
-	 * @param mode The type of change to perform.
-	 */
-	protected void change(T what, boolean deltaValue, ChangeMode mode) { }
 
 	protected abstract String getPropertyName();
 

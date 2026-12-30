@@ -4,37 +4,38 @@ import ch.njol.skript.Skript;
 import ch.njol.skript.classes.Changer;
 import ch.njol.skript.classes.Changer.ChangeMode;
 import ch.njol.skript.classes.ClassInfo;
-import ch.njol.skript.doc.*;
+import ch.njol.skript.doc.Description;
+import ch.njol.skript.doc.Examples;
+import ch.njol.skript.doc.Name;
+import ch.njol.skript.doc.Since;
 import ch.njol.skript.expressions.base.WrapperExpression;
-import ch.njol.skript.lang.*;
+import ch.njol.skript.lang.Expression;
+import ch.njol.skript.lang.ExpressionType;
+import ch.njol.skript.lang.Literal;
 import ch.njol.skript.lang.SkriptParser.ParseResult;
 import ch.njol.skript.registrations.Classes;
 import ch.njol.skript.util.ClassInfoReference;
 import ch.njol.util.Kleenean;
 import org.bukkit.event.Event;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
-
-import java.util.Iterator;
+import org.eclipse.jdt.annotation.Nullable;
 
 @Name("Value Within")
 @Description(
 	"Gets the value within objects. Usually used with variables to get the value they store rather than the variable itself, " +
-	"or with lists to get the values of a type."
+		"or with lists to get the values of a type."
 )
-@Example("""
-	set {_entity} to a random entity out of all entities
-	delete entity within {_entity} # This deletes the entity itself and not the value stored in the variable
-	""")
-@Example("""
-	set {_list::*} to "something", 10, "test" and a zombie
-	broadcast the strings within {_list::*} # "something", "test"
-	""")
+@Examples({
+	"set {_entity} to a random entity out of all entities",
+	"delete entity within {_entity} # This deletes the entity itself and not the value stored in the variable",
+	"",
+	"set {_list::*} to \"something\", 10, \"test\" and a zombie",
+	"broadcast the strings within {_list::*} # \"something\", \"test\""
+})
 @Since("2.7")
-public class ExprValueWithin extends WrapperExpression<Object> implements KeyProviderExpression<Object> {
+public class ExprValueWithin extends WrapperExpression<Object> {
 
 	static {
-		Skript.registerExpression(ExprValueWithin.class, Object.class, ExpressionType.PROPERTY, "[the] (%-*classinfo%|value[:s]) (within|in) %~objects%");
+		Skript.registerExpression(ExprValueWithin.class, Object.class, ExpressionType.COMBINED, "[the] (%-*classinfo%|value[:s]) (within|in) %~objects%");
 	}
 
 	@Nullable
@@ -43,8 +44,6 @@ public class ExprValueWithin extends WrapperExpression<Object> implements KeyPro
 	@Nullable
 	@SuppressWarnings("rawtypes")
 	private Changer changer;
-
-	private boolean returnsKeys;
 
 	@Override
 	@SuppressWarnings("unchecked")
@@ -71,40 +70,7 @@ public class ExprValueWithin extends WrapperExpression<Object> implements KeyPro
 		if (expr == null)
 			return false;
 		setExpr(expr);
-		returnsKeys = KeyProviderExpression.canReturnKeys(expr);
 		return true;
-	}
-
-	@Override
-	public @NotNull String @NotNull [] getArrayKeys(Event event) throws IllegalStateException {
-		if (!returnsKeys)
-			throw new IllegalStateException();
-		return ((KeyProviderExpression<?>) getExpr()).getArrayKeys(event);
-	}
-
-	@Override
-	public @NotNull String @NotNull [] getAllKeys(Event event) {
-		if (!returnsKeys)
-			throw new IllegalStateException();
-		return ((KeyProviderExpression<?>) getExpr()).getAllKeys(event);
-	}
-
-	@Override
-	public Iterator<KeyedValue<Object>> keyedIterator(Event event) {
-		if (!returnsKeys)
-			throw new IllegalStateException();
-		//noinspection unchecked
-		return ((KeyProviderExpression<Object>) getExpr()).keyedIterator(event);
-	}
-
-	@Override
-	public boolean canReturnKeys() {
-		return returnsKeys;
-	}
-
-	@Override
-	public boolean areKeysRecommended() {
-		return KeyProviderExpression.areKeysRecommended(getExpr());
 	}
 
 	@Override
@@ -121,18 +87,6 @@ public class ExprValueWithin extends WrapperExpression<Object> implements KeyPro
 		if (changer == null)
 			throw new UnsupportedOperationException();
 		changer.change(getArray(event), delta, mode);
-	}
-
-	@Override
-	public boolean isIndexLoop(String input) {
-		if (!returnsKeys)
-			throw new IllegalStateException();
-		return ((KeyProviderExpression<?>) getExpr()).isIndexLoop(input);
-	}
-
-	@Override
-	public boolean isLoopOf(String input) {
-		return getExpr().isLoopOf(input);
 	}
 
 	@Override

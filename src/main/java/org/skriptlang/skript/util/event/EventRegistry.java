@@ -60,5 +60,5 @@ public class EventRegistry<E extends Event> {
 			.forEach(e -> builder.add((T) e));
 		return builder.build();
 	}
-	
+
 }

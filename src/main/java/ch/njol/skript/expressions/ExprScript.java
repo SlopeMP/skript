@@ -8,13 +8,13 @@ import ch.njol.skript.doc.Name;
 import ch.njol.skript.doc.Since;
 import ch.njol.skript.lang.Expression;
 import ch.njol.skript.lang.ExpressionType;
-import ch.njol.skript.lang.parser.ParserInstance;
-import org.jetbrains.annotations.Nullable;
-import org.skriptlang.skript.lang.script.Script;
 import ch.njol.skript.lang.SkriptParser.ParseResult;
+import ch.njol.skript.lang.parser.ParserInstance;
 import ch.njol.skript.lang.util.SimpleExpression;
 import ch.njol.util.Kleenean;
 import org.bukkit.event.Event;
+import org.jetbrains.annotations.Nullable;
+import org.skriptlang.skript.lang.script.Script;
 
 import java.io.File;
 import java.io.FileFilter;
@@ -85,14 +85,14 @@ public class ExprScript extends SimpleExpression<Script> {
 			if (string == null)
 				return new Script[0];
 			File folder = new File(Skript.getInstance().getScriptsFolder(), string);
-			List<Script> scripts = new ArrayList<>();
 			if (!folder.isDirectory())
 				return new Script[0];
+			List<Script> scripts = new ArrayList<>();
 			this.getScripts(folder, scripts);
 			return scripts.toArray(new Script[0]);
 		}
 		return name.stream(event)
-				.map(ScriptLoader::getScriptFileFromName)
+				.map(ScriptLoader::getScriptFromName)
 				.map(ExprScript::getHandle)
 				.filter(Objects::nonNull)
 				.toArray(Script[]::new);

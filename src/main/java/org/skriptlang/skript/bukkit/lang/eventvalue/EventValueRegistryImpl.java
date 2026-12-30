@@ -1,10 +1,10 @@
 package org.skriptlang.skript.bukkit.lang.eventvalue;
 
+import ch.njol.skript.Skript;
 import ch.njol.skript.SkriptAPIException;
 import com.google.common.base.Preconditions;
 import org.bukkit.event.Event;
 import org.jetbrains.annotations.Unmodifiable;
-import org.skriptlang.skript.Skript;
 import org.skriptlang.skript.lang.converter.Converter;
 import org.skriptlang.skript.lang.converter.Converters;
 import org.skriptlang.skript.util.ClassUtils;
@@ -28,13 +28,8 @@ final class EventValueRegistryImpl implements EventValueRegistry {
 
 	@Override
 	public <E extends Event> void register(EventValue<E, ?> eventValue) {
-		Preconditions.checkNotNull(eventValue, "eventValue");
-		if (eventValue instanceof ConvertedEventValue)
-			throw new SkriptAPIException("Cannot register a converted event value: " + eventValue);
-		if (isRegistered(eventValue)) {
-			ch.njol.skript.Skript.warning(eventValue + " is already registered.");
-			return;
-		}
+		if (isRegistered(eventValue))
+			throw new SkriptAPIException(eventValue + " is already registered");
 		List<EventValue<?, ?>> eventValues = eventValues(eventValue.time());
 		eventValues.add(eventValue);
 		eventValuesCache.clear();
@@ -50,8 +45,8 @@ final class EventValueRegistryImpl implements EventValueRegistry {
 
 	@Override
 	public boolean isRegistered(EventValue<?, ?> eventValue) {
-		for (EventValue<?, ?> existing : eventValues(eventValue.time())) {
-			if (existing.matches(eventValue))
+		for (EventValue<?, ?> eventValue2 : eventValues(eventValue.time())) {
+			if (eventValue.matches(eventValue2))
 				return true;
 		}
 		return false;
@@ -64,12 +59,6 @@ final class EventValueRegistryImpl implements EventValueRegistry {
 				return true;
 		}
 		return false;
-	}
-
-	private <E extends Event, V> void cache(Input<E, ?> input, Resolution<E, V> resolution, boolean contextDependent) {
-		if (contextDependent)
-			return;
-		eventValuesCache.put(input, resolution);
 	}
 
 	@Override
@@ -102,15 +91,14 @@ final class EventValueRegistryImpl implements EventValueRegistry {
 			return resolution;
 
 		//noinspection unchecked
-		var output = Resolver.<E, V>builder(eventClass)
+		resolution = Resolver.<E, V>builder(eventClass)
 			.filter(ev -> ClassUtils.isRelatedTo(ev.eventClass(), eventClass) && ev.matchesInput(identifier))
 			.comparator(Resolver.EVENT_DISTANCE_COMPARATOR)
 			.mapper(ev -> (EventValue<E, V>) ev.getConverted(eventClass, ev.valueClass()))
 			.build().resolve(eventValues(time));
-		resolution = output.resolution();
 
-		if (resolution.successful() || resolution.errored()) {
-			cache(input, resolution, output.contextDependent());
+		if (resolution.successful()) {
+			eventValuesCache.put(input, resolution);
 			return resolution;
 		}
 
@@ -118,7 +106,7 @@ final class EventValueRegistryImpl implements EventValueRegistry {
 			return resolve(eventClass, identifier, EventValue.Time.NOW, flags);
 
 		resolution = Resolution.empty();
-		cache(input, resolution, output.contextDependent());
+		eventValuesCache.put(input, resolution);
 		return resolution;
 	}
 
@@ -151,36 +139,31 @@ final class EventValueRegistryImpl implements EventValueRegistry {
 		if (resolution != null)
 			return resolution;
 
-		var output = Resolver.exact(eventClass, valueClass).resolve(eventValues(time));
-		resolution = output.resolution();
-
+		resolution = resolveExact(eventClass, valueClass, time)
+			.anyOptional()
+			.map(eventValue -> Resolution.of(Collections.singletonList(eventValue)))
+			.orElse(Resolution.empty());
 		if (resolution.successful() || resolution.errored()) {
-			cache(input, resolution, output.contextDependent());
+			eventValuesCache.put(input, resolution);
 			return resolution;
 		}
 
-		output = resolveNearest(eventClass, valueClass, time);
-		resolution = output.resolution();
-
+		resolution = resolveNearest(eventClass, valueClass, time);
 		if (resolution.successful() || resolution.errored()) {
-			cache(input, resolution, output.contextDependent());
+			eventValuesCache.put(input, resolution);
 			return resolution;
 		}
 
 		if (flags.has(Flag.ALLOW_CONVERSION)) {
-			output = resolveWithDowncastConversion(eventClass, valueClass, time);
-			resolution = output.resolution();
-
+			resolution = resolveWithDowncastConversion(eventClass, valueClass, time);
 			if (resolution.successful() || resolution.errored()) {
-				cache(input, resolution, output.contextDependent());
+				eventValuesCache.put(input, resolution);
 				return resolution;
 			}
 
-			output = resolveWithConversion(eventClass, valueClass, time);
-			resolution = output.resolution();
-
+			resolution = resolveWithConversion(eventClass, valueClass, time);
 			if (resolution.successful() || resolution.errored()) {
-				cache(input, resolution, output.contextDependent());
+				eventValuesCache.put(input, resolution);
 				return resolution;
 			}
 		}
@@ -189,6 +172,7 @@ final class EventValueRegistryImpl implements EventValueRegistry {
 			return resolve(eventClass, valueClass, EventValue.Time.NOW, flags);
 
 		resolution = Resolution.empty();
+		eventValuesCache.put(input, resolution);
 		return resolution;
 	}
 
@@ -198,13 +182,17 @@ final class EventValueRegistryImpl implements EventValueRegistry {
 		Class<V> valueClass,
 		EventValue.Time time
 	) {
-		return Resolver.exact(eventClass, valueClass).resolve(eventValues(time)).resolution();
+		return Resolver.builder(eventClass, valueClass)
+			.filter(ev -> ev.eventClass().isAssignableFrom(eventClass) && ev.valueClass().equals(valueClass))
+			.comparator(Resolver.EVENT_DISTANCE_COMPARATOR)
+			.filterMatches()
+			.build().resolve(eventValues(time));
 	}
 
 	/**
 	 * Resolves to the nearest event and value class without conversion.
 	 */
-	private <E extends Event, V> Resolver.Output<E, V> resolveNearest(
+	private <E extends Event, V> Resolution<E, ? extends V> resolveNearest(
 		Class<E> eventClass,
 		Class<V> valueClass,
 		EventValue.Time time
@@ -221,7 +209,7 @@ final class EventValueRegistryImpl implements EventValueRegistry {
 	 * Resolves using downcast conversion when the desired value class is a supertype
 	 * of the registered value class.
 	 */
-	private <E extends Event, V> Resolver.Output<E, V> resolveWithDowncastConversion(
+	private <E extends Event, V> Resolution<E, V> resolveWithDowncastConversion(
 		Class<E> eventClass,
 		Class<V> valueClass,
 		EventValue.Time time
@@ -240,7 +228,7 @@ final class EventValueRegistryImpl implements EventValueRegistry {
 	/**
 	 * Resolves using {@link Converters} to convert value type when needed.
 	 */
-	private <E extends Event, V> Resolver.Output<E, V> resolveWithConversion(
+	private <E extends Event, V> Resolution<E, V> resolveWithConversion(
 		Class<E> eventClass,
 		Class<V> valueClass,
 		EventValue.Time time

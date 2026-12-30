@@ -2,7 +2,6 @@ package org.skriptlang.skript.util;
 
 import ch.njol.skript.Skript;
 import ch.njol.util.StringUtils;
-import com.google.common.base.MoreObjects;
 import com.google.common.reflect.ClassPath;
 import com.google.common.reflect.ClassPath.ResourceInfo;
 import org.jetbrains.annotations.Contract;
@@ -15,7 +14,6 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.TreeSet;
 import java.util.function.Consumer;
-import java.util.function.Predicate;
 import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
 import java.util.stream.Collectors;
@@ -43,52 +41,32 @@ public class ClassLoader {
 	 */
 	public static void loadClasses(Class<?> source, File jarFile, String basePackage, String... subPackages) {
 		builder()
-				.basePackage(basePackage)
-				.addSubPackages(subPackages)
-				.initialize(true)
-				.deep(true)
-				.build()
-				.loadClasses(source, jarFile);
+			.basePackage(basePackage)
+			.addSubPackages(subPackages)
+			.initialize(true)
+			.deep(true)
+			.build()
+			.loadClasses(source, jarFile);
 	}
 
 	private final String basePackage;
 	private final Collection<String> subPackages;
-	private final Collection<String> excludedPackages;
-	private final @Nullable Predicate<String> filter;
 	private final boolean initialize;
 	private final boolean deep;
 	private final @Nullable Consumer<Class<?>> forEachClass;
 
-	private ClassLoader(
-		String basePackage,
-		Collection<String> subPackages,
-		Collection<String> excludedPackages,
-		@Nullable Predicate<String> filter,
-		boolean initialize,
-		boolean deep,
-		@Nullable Consumer<Class<?>> forEachClass
-	) {
-		if (!basePackage.isEmpty()) { // allow empty base package
-			basePackage = basePackage.replace('.', '/') + "/";
+	private ClassLoader(String basePackage, Collection<String> subPackages, boolean initialize,
+						boolean deep, @Nullable Consumer<Class<?>> forEachClass) {
+		if (basePackage.isEmpty()) {
+			throw new IllegalArgumentException("The base package must be set");
 		}
-		this.basePackage = basePackage;
-		this.subPackages = formatPackageNames(subPackages);
-		this.excludedPackages = formatPackageNames(excludedPackages);
-		this.filter = filter;
+		this.basePackage = basePackage.replace('.', '/') + "/";
+		this.subPackages = subPackages.stream()
+			.map(subPackage -> subPackage.replace('.', '/') + "/")
+			.collect(Collectors.toSet());
 		this.initialize = initialize;
 		this.deep = deep;
 		this.forEachClass = forEachClass;
-	}
-
-	/**
-	 * Helper method for formatting package names to the correct format.
-	 * @param packages The package names to format.
-	 * @return The formatted package names.
-	 */
-	private Collection<String> formatPackageNames(Collection<String> packages) {
-		return packages.stream()
-			.map(packageName -> packageName.replace('.', '/') + "/")
-			.collect(Collectors.toSet());
 	}
 
 	/**
@@ -106,9 +84,13 @@ public class ClassLoader {
 	 * @param source A class within the resource classes should be loaded from.
 	 * @param jarFile A file representing the jar to search for classes. While it is possible to load the classes without a jar,
 	 *  it is recommended to provide one for reliability.
-	 * @see #loadClasses(Class, JarFile)                  
+	 * @see #loadClasses(Class, JarFile)
 	 */
 	public void loadClasses(Class<?> source, File jarFile) {
+		if (jarFile == null || !jarFile.isFile()) {
+			loadClasses(source);
+			return;
+		}
 		try (JarFile jar = new JarFile(jarFile)) {
 			loadClasses(source, jar);
 		} catch (IOException e) {
@@ -123,15 +105,15 @@ public class ClassLoader {
 	 * @param source A class within the resource classes should be loaded from.
 	 * @param jar A jar to search for classes. While it is possible to load the classes without this jar,
 	 *  it is recommended to provide one for reliability.
-	 * @see #loadClasses(Class, File)               
+	 * @see #loadClasses(Class, File)
 	 */
 	public void loadClasses(Class<?> source, @Nullable JarFile jar) {
 		final Collection<String> classPaths;
 		try {
 			if (jar != null) { // load from jar if available
 				classPaths = jar.stream()
-						.map(JarEntry::getName)
-						.collect(Collectors.toSet());
+					.map(JarEntry::getName)
+					.collect(Collectors.toSet());
 			} else {
 				classPaths = ClassPath.from(source.getClassLoader()).getResources().stream()
 					.map(ResourceInfo::getResourceName)
@@ -149,9 +131,8 @@ public class ClassLoader {
 		// classes will be loaded in alphabetical order
 		Collection<String> classNames = new TreeSet<>(String::compareToIgnoreCase);
 		for (String name : classPaths) {
-			if (!name.startsWith(this.basePackage) || !name.endsWith(".class") || name.endsWith("package-info.class")) {
+			if (!name.startsWith(this.basePackage) || !name.endsWith(".class") || name.endsWith("package-info.class"))
 				continue;
-			}
 			boolean load;
 			if (this.subPackages.isEmpty()) {
 				// loaded only if within base package when deep searches are forbidden
@@ -167,21 +148,10 @@ public class ClassLoader {
 					}
 				}
 			}
-			if (load && !this.excludedPackages.isEmpty()) {
-				for (String excluded : this.excludedPackages) {
-					if (name.startsWith(excluded, offset)) {
-						load = false;
-						break;
-					}
-				}
-			}
 
 			if (load) {
 				// replace separators and .class extension
-				name = name.replace('/', '.').substring(0, name.length() - 6);
-				if (filter == null || filter.test(name)) { // final check for loading
-					classNames.add(name);
-				}
+				classNames.add(name.replace('/', '.').substring(0, name.length() - 6));
 			}
 		}
 
@@ -189,9 +159,8 @@ public class ClassLoader {
 		for (String className : classNames) {
 			try {
 				Class<?> clazz = Class.forName(className, this.initialize, loader);
-				if (this.forEachClass != null) {
+				if (this.forEachClass != null)
 					this.forEachClass.accept(clazz);
-				}
 			} catch (ClassNotFoundException ex) {
 				throw new RuntimeException("Failed to load class: " + className, ex);
 			} catch (ExceptionInInitializerError err) {
@@ -201,45 +170,12 @@ public class ClassLoader {
 	}
 
 	/**
-	 * @return A builder representing this ClassLoader.
-	 */
-	@Contract("-> new")
-	public Builder toBuilder() {
-		Builder builder = builder()
-			.basePackage(this.basePackage)
-			.addSubPackages(this.subPackages)
-			.initialize(this.initialize)
-			.deep(this.deep);
-		if (filter != null) {
-			builder.filter(this.filter);
-		}
-		if (forEachClass != null) {
-			builder.forEachClass(this.forEachClass);
-		}
-		return builder;
-	}
-
-	@Override
-	public String toString() {
-		return MoreObjects.toStringHelper(this)
-				.add("basePackage", basePackage)
-				.add("subPackages", subPackages)
-				.add("filter", filter)
-				.add("initialize", initialize)
-				.add("deep", deep)
-				.add("forEachClass", forEachClass)
-				.toString();
-	}
-
-	/**
 	 * A builder for constructing a {@link ClassLoader}.
 	 */
 	public static final class Builder {
 
 		private String basePackage = "";
 		private final Collection<String> subPackages = new HashSet<>();
-		private final Collection<String> excludedPackages = new HashSet<>();
-		private @Nullable Predicate<String> filter = null;
 		private boolean initialize;
 		private boolean deep;
 		private @Nullable Consumer<Class<?>> forEachClass;
@@ -301,60 +237,6 @@ public class ClassLoader {
 		}
 
 		/**
-		 * Excludes a subpackage the loader should not load classes from.
-		 * This is useful for when you may want to load from some, but not all, of the subpackages of the base package.
-		 * @param subPackage A string representing a subpackage to not load from.
-		 * @return This builder.
-		 * @see #excludeSubPackages(String...)
-		 * @see #excludeSubPackages(Collection) 
-		 */
-		@Contract("_ -> this")
-		public Builder excludeSubPackage(String subPackage) {
-			this.excludedPackages.add(subPackage);
-			return this;
-		}
-
-		/**
-		 * Excludes subpackages the loader should not load classes from.
-		 * This is useful for when you may want to load from some, but not all, of the subpackages of the base package.
-		 * @param subPackages Strings representing subpackages to not load from.
-		 * @return This builder.
-		 * @see #excludeSubPackage(String) 
-		 * @see #excludeSubPackages(Collection) 
-		 */
-		@Contract("_ -> this")
-		public Builder excludeSubPackages(String... subPackages) {
-			Collections.addAll(excludedPackages, subPackages);
-			return this;
-		}
-
-		/**
-		 * Excludes subpackages the loader should not load classes from.
-		 * This is useful for when you may want to load from some, but not all, of the subpackages of the base package.
-		 * @param subPackages Strings representing subpackages to not load from.
-		 * @return This builder.
-		 * @see #excludeSubPackage(String) 
-		 * @see #excludeSubPackages(String...) 
-		 */
-		@Contract("_ -> this")
-		public Builder excludeSubPackages(Collection<String> subPackages) {
-			this.excludedPackages.addAll(subPackages);
-			return this;
-		}
-
-		/**
-		 * A predicate for whether a fully qualified class name should be loaded as a {@link Class}.
-		 * @param filter A predicate for filtering class names.
-		 *  It should return true for class names to load.
-		 * @return This builder.
-		 */
-		@Contract("_ -> this")
-		public Builder filter(Predicate<String> filter) {
-			this.filter = filter;
-			return this;
-		}
-
-		/**
 		 * Sets whether the loader will initialize found classes.
 		 * @param initialize Whether classes should be initialized when found.
 		 * @return This builder.
@@ -393,7 +275,7 @@ public class ClassLoader {
 		 */
 		@Contract("-> new")
 		public ClassLoader build() {
-			return new ClassLoader(basePackage, subPackages, excludedPackages, filter, initialize, deep, forEachClass);
+			return new ClassLoader(basePackage, subPackages, initialize, deep, forEachClass);
 		}
 
 	}

@@ -1,60 +1,48 @@
+/**
+ *   This file is part of Skript.
+ *
+ *  Skript is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 3 of the License, or
+ *  (at your option) any later version.
+ *
+ *  Skript is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *  GNU General Public License for more details.
+ *
+ *  You should have received a copy of the GNU General Public License
+ *  along with Skript.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ * Copyright Peter Güttinger, SkriptLang team and contributors
+ */
 package org.skriptlang.skript.lang.arithmetic;
 
 import ch.njol.skript.localization.Noun;
-import org.jetbrains.annotations.NotNull;
-import org.skriptlang.skript.util.Priority;
 
-import java.util.Comparator;
+public enum Operator {
 
-/**
- * Represents an operator used in expressions.
- *
- * @param sign the symbolic representation of the operator (e.g., "+", "-").
- * @param node localized name of the operator
- */
-public record Operator(String sign, Priority priority, Noun node) implements Comparable<Operator> {
+	ADDITION('+', "add"),
+	SUBTRACTION('-', "subtract"),
+	MULTIPLICATION('*', "multiply"),
+	DIVISION('/', "divide"),
+	EXPONENTIATION('^', "exponentiate");
 
-	public static final Priority ADDITION_SUBTRACTION_PRIORITY = Priority.base();
-	public static final Priority MULTIPLICATION_DIVISION_PRIORITY = Priority.before(ADDITION_SUBTRACTION_PRIORITY);
-	public static final Priority EXPONENTIATION_PRIORITY = Priority.before(MULTIPLICATION_DIVISION_PRIORITY);
+	private final char sign;
+	private final Noun m_name;
 
-	public static final Operator ADDITION = new Operator('+', ADDITION_SUBTRACTION_PRIORITY, "add");
-	public static final Operator SUBTRACTION = new Operator('-', ADDITION_SUBTRACTION_PRIORITY, "subtract");
-	public static final Operator MULTIPLICATION = new Operator('*', MULTIPLICATION_DIVISION_PRIORITY, "multiply");
-	public static final Operator DIVISION = new Operator('/', MULTIPLICATION_DIVISION_PRIORITY, "divide");
-	public static final Operator EXPONENTIATION = new Operator('^', EXPONENTIATION_PRIORITY, "exponentiate");
-
-	/**
-	 * @param node resolves to 'operators.<node>' in the lang file
-	 */
-	public Operator(String sign, Priority priority, String node) {
-		this(sign, priority, new Noun("operators." + node));
-	}
-
-	public Operator(char sign, Priority priority, Noun node) {
-		this(String.valueOf(sign), priority, node);
-	}
-
-	public Operator(char sign, Priority priority, String node) {
-		this(String.valueOf(sign), priority, node);
-	}
-
-	public String getName() {
-		return node.toString();
+	Operator(char sign, String node) {
+		this.sign = sign;
+		this.m_name = new Noun("operators." + node);
 	}
 
 	@Override
 	public String toString() {
-		return sign;
+		return sign + "";
 	}
 
-	private static final Comparator<Operator> COMPARATOR = Comparator
-		.comparing(Operator::priority)
-		.thenComparing(Operator::sign);
-
-	@Override
-	public int compareTo(@NotNull Operator o) {
-		return COMPARATOR.compare(this, o);
+	public String getName() {
+		return m_name.toString();
 	}
 
 }

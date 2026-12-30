@@ -2,10 +2,9 @@ package ch.njol.skript.classes;
 
 import ch.njol.skript.expressions.base.EventValueExpression;
 import ch.njol.skript.lang.DefaultExpression;
-import ch.njol.util.coll.iterator.ArrayIterator;
-
-import java.util.Map;
-import java.util.function.Consumer;
+import ch.njol.skript.lang.ParseContext;
+import ch.njol.skript.util.EnumUtils;
+import org.eclipse.jdt.annotation.Nullable;
 
 /**
  * This class can be used for an easier writing of ClassInfos that are enums,
@@ -16,74 +15,51 @@ import java.util.function.Consumer;
 public class EnumClassInfo<T extends Enum<T>> extends ClassInfo<T> {
 
 	/**
-	 * @param enumClass The class
+	 * @param c The class
 	 * @param codeName The name used in patterns
-	 * @param languageNode The language node of the type
 	 */
-	public EnumClassInfo(Class<T> enumClass, String codeName, String languageNode) {
-		this(enumClass, codeName, languageNode, new EventValueExpression<>(enumClass));
+	public EnumClassInfo(Class<T> c, String codeName) {
+		this(c, codeName, null);
 	}
 
 	/**
-	 * @param enumClass The class
+	 * @param c The class
 	 * @param codeName The name used in patterns
 	 * @param languageNode The language node of the type
-	 * @param parseCallback A consumer to run on a successful parse.
 	 */
-	public EnumClassInfo(Class<T> enumClass, String codeName, String languageNode, Consumer<T> parseCallback) {
-		this(enumClass, codeName, languageNode, new EventValueExpression<>(enumClass), parseCallback);
+	public EnumClassInfo(Class<T> c, String codeName, @Nullable String languageNode) {
+		this(c, codeName, languageNode, new EventValueExpression<>(c));
 	}
 
 	/**
-	 * @param enumClass The class
+	 * @param c The class
 	 * @param codeName The name used in patterns
 	 * @param languageNode The language node of the type
 	 * @param defaultExpression The default expression of the type
 	 */
-	public EnumClassInfo(Class<T> enumClass, String codeName, String languageNode, DefaultExpression<T> defaultExpression) {
-		this(enumClass, codeName, languageNode, defaultExpression, ignored -> {});
-	}
-
-	/**
-	 * @param enumClass The class
-	 * @param codeName The name used in patterns
-	 * @param languageNode The language node of the type
-	 * @param defaultExpression The default expression of the type
-	 * @param parseCallback A consumer to run on a successful parse.
-	 */
-	public EnumClassInfo(Class<T> enumClass, String codeName, String languageNode, DefaultExpression<T> defaultExpression, Consumer<T> parseCallback) {
-		super(enumClass, codeName);
-		EnumParser<T> enumParser = new EnumParser<>(enumClass, languageNode, parseCallback);
-		usage(enumParser.getCombinedPatterns())
-			.serializer(new EnumSerializer<>(enumClass))
+	public EnumClassInfo(Class<T> c, String codeName, @Nullable String languageNode, DefaultExpression<T> defaultExpression) {
+		super(c, codeName);
+		EnumUtils<T> enumUtils = languageNode != null ? new EnumUtils<>(c, languageNode) : new EnumUtils<>(c);
+		usage(enumUtils.getAllNames())
+			.serializer(new EnumSerializer<>(c))
 			.defaultExpression(defaultExpression)
-			.supplier(() -> new ArrayIterator<>(enumClass.getEnumConstants()))
-			.parser(enumParser);
-	}
+			.parser(new Parser<>() {
+				@Override
+				@Nullable
+				public T parse(String s, ParseContext context) {
+					return enumUtils.parse(s);
+				}
 
-	/**
-	 * @param enumClass The class
-	 * @param codeName The name used in patterns
-	 * @param languageNode The language node of the type
-	 * @param registerComparator Whether a default comparator should be registered for this enum's classinfo
-	 * @deprecated {@code registerComparator} is no longer necessary.
-	 */
-	@Deprecated(since = "2.16", forRemoval = true)
-	public EnumClassInfo(Class<T> enumClass, String codeName, String languageNode, boolean registerComparator) {
-		this(enumClass, codeName, languageNode, new EventValueExpression<>(enumClass));
-	}
+				@Override
+				public String toString(T o, int flags) {
+					return enumUtils.toString(o, flags);
+				}
 
-	/**
-	 * @param enumClass The class
-	 * @param codeName The name used in patterns
-	 * @param languageNode The language node of the type
-	 * @param defaultExpression The default expression of the type
-	 * @param registerComparator Whether a default comparator should be registered for this enum's classinfo
-	 * @deprecated {@code registerComparator} is no longer necessary.
-	 */
-	@Deprecated(since = "2.16", forRemoval = true)
-	public EnumClassInfo(Class<T> enumClass, String codeName, String languageNode, DefaultExpression<T> defaultExpression, boolean registerComparator) {
-		this(enumClass, codeName, languageNode, defaultExpression);
+				@Override
+				public String toVariableNameString(T o) {
+					return o.name();
+				}
+			});
 	}
 
 }

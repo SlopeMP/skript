@@ -1,11 +1,29 @@
+/**
+ *   This file is part of Skript.
+ *
+ *  Skript is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 3 of the License, or
+ *  (at your option) any later version.
+ *
+ *  Skript is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *  GNU General Public License for more details.
+ *
+ *  You should have received a copy of the GNU General Public License
+ *  along with Skript.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ * Copyright Peter Güttinger, SkriptLang team and contributors
+ */
 package ch.njol.skript.classes;
-
-import java.io.NotSerializableException;
-import java.io.StreamCorruptedException;
 
 import ch.njol.yggdrasil.Fields;
 import ch.njol.yggdrasil.YggdrasilSerializable;
 import ch.njol.yggdrasil.YggdrasilSerializable.YggdrasilExtendedSerializable;
+
+import java.io.NotSerializableException;
+import java.io.StreamCorruptedException;
 
 /**
  * Serializer that allows Yggdrasil to automatically serialize classes that extend YggdrasilSerializable.
@@ -37,7 +55,7 @@ public class YggdrasilSerializer<T extends YggdrasilSerializable> extends Serial
 	 * @param s
 	 * @return The deserialised object or null if the input is invalid. An error message may be logged to specify the cause.
 	 */
-	@Deprecated(since = "2.3.0", forRemoval = true)
+	@Deprecated
 	@Override
 	public T deserialize(String s) {
 		return null;

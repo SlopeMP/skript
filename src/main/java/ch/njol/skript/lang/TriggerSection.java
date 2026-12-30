@@ -45,7 +45,7 @@ public abstract class TriggerSection extends TriggerItem {
 
 	/**
 	 * Remember to add this section to {@link ParserInstance#getCurrentSections()} before parsing child elements!
-	 * 
+	 *
 	 * <pre>
 	 * ScriptLoader.currentSections.add(this);
 	 * setTriggerItems(ScriptLoader.loadItems(node));

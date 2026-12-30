@@ -120,14 +120,14 @@ public class ConvertedExpression<F, T> implements Expression<T> {
 
 			// get list of exact types that can be converted to
 			Class<?>[] converterTypes = infos.stream()
-					.map(ConverterInfo::getTo)
-					.distinct()
-					.toArray(Class[]::new);
+				.map(ConverterInfo::getTo)
+				.distinct()
+				.toArray(Class[]::new);
 
 			// noinspection rawtypes, unchecked
 			return from instanceof KeyProviderExpression<?> keyProvider
-					? new ConvertedKeyProviderExpression(keyProvider, converterTypes, infos, true)
-					: new ConvertedExpression(from, converterTypes, infos, true);
+				? new ConvertedKeyProviderExpression(keyProvider, converterTypes, infos, true)
+				: new ConvertedExpression(from, converterTypes, infos, true);
 		}
 
 		return null;

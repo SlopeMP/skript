@@ -2,36 +2,32 @@ package ch.njol.skript.expressions;
 
 import ch.njol.skript.Skript;
 import ch.njol.skript.doc.Description;
-import ch.njol.skript.doc.Example;
+import ch.njol.skript.doc.Examples;
 import ch.njol.skript.doc.Name;
 import ch.njol.skript.doc.Since;
 import ch.njol.skript.lang.Expression;
 import ch.njol.skript.lang.ExpressionType;
-import ch.njol.skript.lang.Literal;
 import ch.njol.skript.lang.SkriptParser.ParseResult;
 import ch.njol.skript.lang.util.SimpleExpression;
 import ch.njol.util.Kleenean;
 import org.bukkit.event.Event;
-import org.jetbrains.annotations.Nullable;
-import ch.njol.skript.lang.simplification.SimplifiedLiteral;
+import org.eclipse.jdt.annotation.Nullable;
 
 @Name("Number of Characters")
 @Description("The number of uppercase, lowercase, or digit characters in a string.")
-@Example("""
-	#Simple Chat Filter
-	on chat:
-		if number of uppercase chars in message / length of message > 0.5
-			cancel event
-			send "&lt;red&gt;Your message has to many caps!" to player
-	""")
+@Examples({"#Simple Chat Filter",
+	"on chat:",
+	"\tif number of uppercase chars in message / length of message > 0.5",
+	"\t\tcancel event",
+	"\t\tsend \"&lt;red&gt;Your message has to many caps!\" to player"})
 @Since("2.5")
 public class ExprNumberOfCharacters extends SimpleExpression<Long> {
 
 	static {
 		Skript.registerExpression(ExprNumberOfCharacters.class, Long.class, ExpressionType.SIMPLE,
-				"number of upper[ ]case char(acters|s) in %string%",
-				"number of lower[ ]case char(acters|s) in %string%",
-				"number of digit char(acters|s) in %string%");
+			"number of upper[ ]case char(acters|s) in %string%",
+			"number of lower[ ]case char(acters|s) in %string%",
+			"number of digit char(acters|s) in %string%");
 	}
 
 	private int pattern = 0;
@@ -79,13 +75,6 @@ public class ExprNumberOfCharacters extends SimpleExpression<Long> {
 	@Override
 	public Class<? extends Long> getReturnType() {
 		return Long.class;
-	}
-
-	@Override
-	public Expression<? extends Long> simplify() {
-		if (expr instanceof Literal<String>)
-			return SimplifiedLiteral.fromExpression(this);
-		return this;
 	}
 
 	@Override

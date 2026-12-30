@@ -1,8 +1,26 @@
+/**
+ *   This file is part of Skript.
+ *
+ *  Skript is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 3 of the License, or
+ *  (at your option) any later version.
+ *
+ *  Skript is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *  GNU General Public License for more details.
+ *
+ *  You should have received a copy of the GNU General Public License
+ *  along with Skript.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ * Copyright Peter Güttinger, SkriptLang team and contributors
+ */
 package ch.njol.skript.structures;
 
 import ch.njol.skript.Skript;
 import ch.njol.skript.doc.Description;
-import ch.njol.skript.doc.Example;
+import ch.njol.skript.doc.Examples;
 import ch.njol.skript.doc.Name;
 import ch.njol.skript.doc.Since;
 import ch.njol.skript.lang.Literal;
@@ -17,20 +35,22 @@ import org.skriptlang.skript.lang.structure.Structure;
 @Name("Using Experimental Feature")
 @Description({
 	"Place at the top of a script file to enable an optional experimental feature.",
-	"Experimental features may change behavior in Skript and may contain bugs. Use at your own discretion.",
-	"A list of the available experimental features can be found in the changelog for your version of Skript."
+	"For example, this might include "
 })
-@Example("using 1.21")
-@Example("using the experiment my-cool-addon-feature")
+@Examples({
+	"using 1.21",
+	"using my-cool-addon-feature"
+})
 @Since("2.9.0")
 public class StructUsing extends Structure {
 
 	public static final Priority PRIORITY = new Priority(15);
 
 	static {
-		Skript.registerSimpleStructure(StructUsing.class, "using [[the] experiment] <.+>");
+		Skript.registerSimpleStructure(StructUsing.class, "using <.+>");
 	}
 
+	@SuppressWarnings("NotNullFieldNotInitialized")
 	private Experiment experiment;
 
 	@Override

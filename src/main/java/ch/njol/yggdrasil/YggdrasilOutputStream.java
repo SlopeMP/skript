@@ -1,8 +1,26 @@
+/**
+ *   This file is part of Skript.
+ *
+ *  Skript is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 3 of the License, or
+ *  (at your option) any later version.
+ *
+ *  Skript is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *  GNU General Public License for more details.
+ *
+ *  You should have received a copy of the GNU General Public License
+ *  along with Skript.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ * Copyright Peter Güttinger, SkriptLang team and contributors
+ */
 package ch.njol.yggdrasil;
 
 import ch.njol.yggdrasil.Fields.FieldContext;
 import ch.njol.yggdrasil.YggdrasilSerializable.YggdrasilExtendedSerializable;
-import org.jetbrains.annotations.Nullable;
+import org.eclipse.jdt.annotation.Nullable;
 
 import java.io.Closeable;
 import java.io.Flushable;
@@ -11,14 +29,7 @@ import java.io.NotSerializableException;
 import java.lang.reflect.Array;
 import java.util.IdentityHashMap;
 
-import static ch.njol.yggdrasil.Tag.T_ARRAY;
-import static ch.njol.yggdrasil.Tag.T_CLASS;
-import static ch.njol.yggdrasil.Tag.T_ENUM;
-import static ch.njol.yggdrasil.Tag.T_NULL;
-import static ch.njol.yggdrasil.Tag.T_OBJECT;
-import static ch.njol.yggdrasil.Tag.T_REFERENCE;
-import static ch.njol.yggdrasil.Tag.T_STRING;
-import static ch.njol.yggdrasil.Tag.getType;
+import static ch.njol.yggdrasil.Tag.*;
 
 public abstract class YggdrasilOutputStream implements Flushable, Closeable {
 	
@@ -131,6 +142,7 @@ public abstract class YggdrasilOutputStream implements Flushable, Closeable {
 	@SuppressWarnings({"rawtypes", "unchecked"})
 	private void writeGenericObject(Object object, int ref) throws IOException {
 		Class<?> type = object.getClass();
+		assert type != null;
 		if (!yggdrasil.isSerializable(type))
 			throw new NotSerializableException(type.getName());
 		Fields fields;
@@ -189,17 +201,26 @@ public abstract class YggdrasilOutputStream implements Flushable, Closeable {
 			return;
 		}
 		switch (type) {
-			case T_ARRAY -> writeArray(object);
-			case T_STRING -> writeString((String) object);
-			case T_ENUM -> {
+			case T_ARRAY:
+				writeArray(object);
+				return;
+			case T_STRING:
+				writeString((String) object);
+				return;
+			case T_ENUM:
 				if (object instanceof Enum)
 					writeEnum((Enum<?>) object);
 				else
 					writeEnum((PseudoEnum<?>) object);
-			}
-			case T_CLASS -> writeClass((Class<?>) object);
-			case T_OBJECT -> writeGenericObject(object, ref);
-			default -> throw new YggdrasilException("unhandled type " + type);
+				return;
+			case T_CLASS:
+				writeClass((Class<?>) object);
+				return;
+			case T_OBJECT:
+				writeGenericObject(object, ref);
+				return;
+			default:
+				throw new YggdrasilException("unhandled type " + type);
 		}
 	}
 	

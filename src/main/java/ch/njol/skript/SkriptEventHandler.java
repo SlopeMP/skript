@@ -1,24 +1,37 @@
+/**
+ *   This file is part of Skript.
+ *
+ *  Skript is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 3 of the License, or
+ *  (at your option) any later version.
+ *
+ *  Skript is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *  GNU General Public License for more details.
+ *
+ *  You should have received a copy of the GNU General Public License
+ *  along with Skript.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ * Copyright Peter Güttinger, SkriptLang team and contributors
+ */
 package ch.njol.skript;
 
 import ch.njol.skript.lang.SkriptEvent;
 import ch.njol.skript.lang.Trigger;
-import ch.njol.skript.timings.SkriptTimings;
 import ch.njol.skript.util.Task;
 import com.google.common.collect.ArrayListMultimap;
 import com.google.common.collect.Multimap;
 import org.bukkit.Bukkit;
 import org.bukkit.event.*;
-import org.bukkit.event.Event.Result;
-import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.plugin.EventExecutor;
-import org.bukkit.plugin.RegisteredListener;
-import org.jetbrains.annotations.Nullable;
+import org.eclipse.jdt.annotation.Nullable;
 
 import java.lang.ref.WeakReference;
 import java.lang.reflect.Method;
 import java.util.*;
 import java.util.Map.Entry;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
 public final class SkriptEventHandler {
@@ -70,66 +83,9 @@ public final class SkriptEventHandler {
 		HandlerList eventHandlerList = getHandlerList(event);
 		assert eventHandlerList != null; // It had one at some point so this should remain true
 		return triggers.asMap().entrySet().stream()
-				.filter(entry -> entry.getKey().isAssignableFrom(event) && getHandlerList(entry.getKey()) == eventHandlerList)
-				.flatMap(entry -> entry.getValue().stream())
-				.distinct()
-				.collect(Collectors.toList()); // forces evaluation now and prevents us from having to call getTriggers again if very high logging is enabled
-	}
-
-	/**
-	 * Returned by {@link #getTriggersByPriority(Class)} when no Triggers
-	 * are registered under an Event class.
-	 */
-	private static final Trigger[][] NO_TRIGGERS = new Trigger[0][];
-
-	/**
-	 * Caches the result of {@link #getTriggersByPriority(Class)} per Event class.
-	 * Finding the Triggers scans every registered Trigger, which would otherwise
-	 * happen for every called Event and every priority it is listened at.
-	 * <p>
-	 * When the registered Triggers change, this map is replaced instead of cleared.
-	 * A lookup running at the same time (e.g. for an asynchronous Event) then
-	 * stores its possibly outdated result in the old map, which is no longer used.
-	 */
-	private static volatile Map<Class<? extends Event>, Trigger[][]> triggerCache = new ConcurrentHashMap<>();
-
-	/**
-	 * Clears the Trigger cache.
-	 * Must be called after every change to {@link #triggers}.
-	 */
-	private static void invalidateTriggerCache() {
-		triggerCache = new ConcurrentHashMap<>();
-	}
-
-	/**
-	 * Gets the Triggers registered under the provided Event class,
-	 * grouped by priority.
-	 * @param event The event to find Triggers for.
-	 * @return An array indexed by {@link EventPriority#ordinal()}, each
-	 *  containing the Triggers at that priority in the order of
-	 *  {@link #getTriggers(Class)}, or an empty array if no Triggers are
-	 *  registered under the Event.
-	 */
-	private static Trigger[][] getTriggersByPriority(Class<? extends Event> event) {
-		Map<Class<? extends Event>, Trigger[][]> cache = triggerCache;
-		Trigger[][] triggersByPriority = cache.get(event);
-		if (triggersByPriority != null)
-			return triggersByPriority;
-
-		List<Trigger> eventTriggers = getTriggers(event);
-		if (eventTriggers.isEmpty()) {
-			triggersByPriority = NO_TRIGGERS;
-		} else {
-			EventPriority[] priorities = EventPriority.values();
-			triggersByPriority = new Trigger[priorities.length][];
-			for (EventPriority priority : priorities) {
-				triggersByPriority[priority.ordinal()] = eventTriggers.stream()
-						.filter(trigger -> trigger.getEvent().getEventPriority() == priority)
-						.toArray(Trigger[]::new);
-			}
-		}
-		cache.put(event, triggersByPriority);
-		return triggersByPriority;
+			.filter(entry -> entry.getKey().isAssignableFrom(event) && getHandlerList(entry.getKey()) == eventHandlerList)
+			.flatMap(entry -> entry.getValue().stream())
+			.collect(Collectors.toList()); // forces evaluation now and prevents us from having to call getTriggers again if very high logging is enabled
 	}
 
 	/**
@@ -141,10 +97,9 @@ public final class SkriptEventHandler {
 	 */
 	private static void check(Event event, EventPriority priority) {
 		// get all triggers for this event, return if none
-		Trigger[][] triggersByPriority = getTriggersByPriority(event.getClass());
-		if (triggersByPriority.length == 0)
+		List<Trigger> triggers = getTriggers(event.getClass());
+		if (triggers.isEmpty())
 			return;
-		Trigger[] triggers = triggersByPriority[priority.ordinal()];
 
 		// Check if this event should be treated as cancelled
 		boolean isCancelled = isCancelled(event);
@@ -154,15 +109,31 @@ public final class SkriptEventHandler {
 		// So the time will be logged even if no triggers pass check(), which is still useful information.
 		logEventStart(event, priority);
 
+		List<Trigger> matching = new ArrayList<>();
 		for (Trigger trigger : triggers) {
 			SkriptEvent triggerEvent = trigger.getEvent();
+
+			// check if the trigger is at the right priority
+			if (triggerEvent.getEventPriority() != priority)
+				continue;
 
 			// check if the cancel state of the event is correct
 			if (!triggerEvent.getListeningBehavior().matches(isCancelled))
 				continue;
 
-			// execute the trigger
-			execute(trigger, event);
+			matching.add(trigger);
+		}
+
+		int index = 0;
+		while (index < matching.size() && matching.get(index).getEvent().canExecuteAsynchronously())
+			execute(matching.get(index++), event);
+		if (index < matching.size()) {
+			List<Trigger> remaining = matching.subList(index, matching.size());
+			Task.callSync(() -> {
+				for (Trigger trigger : remaining)
+					execute(trigger, event);
+				return null;
+			});
 		}
 
 		logEventEnd();
@@ -175,38 +146,10 @@ public final class SkriptEventHandler {
 	 * @return Whether the event should be treated as cancelled.
 	 */
 	private static boolean isCancelled(Event event) {
-		if (!(event instanceof Cancellable cancellable))
-			return false;
-		// PlayerInteractEvents act differently
-		if (event instanceof PlayerInteractEvent interactEvent)
-			return isPlayerInteractEventCancelled(interactEvent);
-		return cancellable.isCancelled();
-	}
-
-	/**
-	 * Helper method for when the provided Event is a {@link PlayerInteractEvent}.
-	 * These events are special in that they are called as cancelled when one of the two interaction types is DENY.
-	 * Their true cancellation value should be as follows:
-	 * LEFT_CLICK_BLOCK -> useItemInHand == DENY || useInteractedBlock == DENY
-	 * RIGHT_CLICK_BLOCK -> useItemInHand == DENY && useInteractedBlock == DENY.
-	 * 						Note: Some of these events may be cancelled by denying only one of the two, like hoeing dirt.
-	 * 							  However, we cannot reliably determine when this is the case, so we have to err on the
-	 * 							  side of caution to avoid accidentally missing events that are clearly not cancelled,
-	 * 							  like shooting wind charges or enderpearls.
-	 * LEFT_CLICK_AIR -> useItemInHand == DENY
-	 * RIGHT_CLICK_AIR -> useItemInHand == DENY
-	 * PHYSICAL -> useInteractedBlock == DENY
-	 *
-	 * @param event The event to check.
-	 * @return Whether the event was a PlayerInteractEvent with air and the result was DENY.
-	 */
-	private static boolean isPlayerInteractEventCancelled(PlayerInteractEvent event) {
-		return switch (event.getAction()) {
-			case LEFT_CLICK_AIR, RIGHT_CLICK_AIR -> event.useItemInHand() == Result.DENY;
-			case RIGHT_CLICK_BLOCK -> event.useItemInHand() == Result.DENY && event.useInteractedBlock() == Result.DENY;
-			case PHYSICAL -> event.useInteractedBlock() == Result.DENY;
-			default -> event.useItemInHand() == Result.DENY || event.useInteractedBlock() == Result.DENY;
-		};
+		return event instanceof Cancellable &&
+			(((Cancellable) event).isCancelled()) &&
+			// TODO: listenCancelled is deprecated and should be removed in 2.10
+			!listenCancelled.contains(event.getClass());
 	}
 
 	/**
@@ -219,15 +162,14 @@ public final class SkriptEventHandler {
 		// these methods need to be run on whatever thread the trigger is
 		Runnable execute = () -> {
 			logTriggerStart(trigger);
-			Object timing = SkriptTimings.start(trigger.getDebugLabel());
 			trigger.execute(event);
-			SkriptTimings.stop(timing);
 			logTriggerEnd(trigger);
 		};
 
 		if (trigger.getEvent().canExecuteAsynchronously()) {
-			if (trigger.getEvent().check(event))
+			if (trigger.getEvent().check(event)) {
 				execute.run();
+			}
 		} else { // Ensure main thread
 			Task.callSync(() -> {
 				if (trigger.getEvent().check(event))
@@ -309,10 +251,10 @@ public final class SkriptEventHandler {
 	}
 
 	/**
-	 * @deprecated This method no longer does anything as self registered Triggers.
+	 * @deprecated This method no longer does anything as self registered Triggers
 	 * 	are unloaded when the {@link ch.njol.skript.lang.SkriptEvent} is unloaded (no need to keep tracking them here).
 	 */
-	@Deprecated(since = "2.7.0", forRemoval = true)
+	@Deprecated
 	public static void addSelfRegisteringTrigger(Trigger t) { }
 
 	/**
@@ -342,7 +284,6 @@ public final class SkriptEventHandler {
 			return;
 
 		triggers.put(event, trigger);
-		invalidateTriggerCache();
 
 		EventPriority priority = trigger.getEvent().getEventPriority();
 
@@ -366,7 +307,6 @@ public final class SkriptEventHandler {
 
 			// Remove the trigger from the map
 			entryIterator.remove();
-			invalidateTriggerCache();
 
 			// check if we can unregister the listener
 			EventPriority priority = trigger.getEvent().getEventPriority();
@@ -380,12 +320,14 @@ public final class SkriptEventHandler {
 			if (handlerList == null)
 				continue;
 			Skript skript = Skript.getInstance();
-			for (RegisteredListener registeredListener : handlerList.getRegisteredListeners()) {
+			// avoid concurrentmodification
+			List<RegisteredListener> listenersCopy = List.copyOf(handlerList.getRegisteredListeners());
+			for (RegisteredListener registeredListener : listenersCopy) {
 				Listener listener = registeredListener.getListener();
 				if (
 					registeredListener.getPlugin() == skript
-					&& listener instanceof PriorityListener
-					&& ((PriorityListener) listener).priority == priority
+						&& listener instanceof PriorityListener
+						&& ((PriorityListener) listener).priority == priority
 				) {
 					handlerList.unregister(listener);
 				}
@@ -397,7 +339,7 @@ public final class SkriptEventHandler {
 	 * Events which are listened even if they are cancelled. This should no longer be used.
 	 * @deprecated Users should specify the listening behavior in the event declaration. "on any %event%:", "on cancelled %event%:".
 	 */
-	@Deprecated(since = "2.9.0", forRemoval = true)
+	@Deprecated
 	public static final Set<Class<? extends Event>> listenCancelled = new HashSet<>();
 
 	/**
@@ -457,8 +399,8 @@ public final class SkriptEventHandler {
 		} catch (NoSuchMethodException e) {
 			if (
 				eventClass.getSuperclass() != null
-				&& !eventClass.getSuperclass().equals(Event.class)
-				&& Event.class.isAssignableFrom(eventClass.getSuperclass())
+					&& !eventClass.getSuperclass().equals(Event.class)
+					&& Event.class.isAssignableFrom(eventClass.getSuperclass())
 			) {
 				return getHandlerListMethod(eventClass.getSuperclass().asSubclass(Event.class));
 			} else {
@@ -472,8 +414,8 @@ public final class SkriptEventHandler {
 			Listener listener = registeredListener.getListener();
 			if (
 				registeredListener.getPlugin() == Skript.getInstance()
-				&& listener instanceof PriorityListener
-				&& ((PriorityListener) listener).priority == priority
+					&& listener instanceof PriorityListener
+					&& ((PriorityListener) listener).priority == priority
 			) {
 				return true;
 			}
